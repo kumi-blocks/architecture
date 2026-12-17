@@ -91,12 +91,22 @@ O `index.html` é reescrito no build: título, favicon, sem manifest do CDN e te
 
 | Rota | Antes | Agora |
 |---|---|---|
-| `/` | 404 no servidor; destino do login direto, do MFA e da troca de senha | página Kumi da sessão: quem entrou, "Trocar senha" e "Sair". Sem sessão, vai ao login |
+| `/` | 404 no servidor; destino do login direto, do MFA e da troca de senha | página Kumi da sessão: quem entrou, "Trocar senha", "Configurar a verificação em duas etapas" (só sem MFA ativo) e "Sair". Sem sessão, vai ao login |
 | `/account` | 404 (destino do MFA concluído fora do OAuth) | vai para `/` |
 | `/login` (dentro da página) | página do `built-in` | carga completa, e o servidor redireciona (§1) |
 | `/update-password`, `/forget` sem app | abriam o `app-built-in` | vão para a mesma página com o app padrão da organização da sessão |
 | `/result` | página de "conta criada" do cadastro | sai do `KumiApp` e do filtro: o cadastro não existe |
 | `/signup`, `/init-admin` | 404 | continuam 404, e nenhuma página aponta para eles |
+
+**Login sem aplicativo de destino.** Sem `redirect_uri` (login direto em `/login/<tenant>`), o Casdoor manda para `/` ou `/account`. Enquanto não há console (Mado), o destino é a página da sessão acima.
+
+| Opção | Contra |
+|---|---|
+| **Página da sessão em `/` (escolhida)** | Não leva a lugar nenhum; o usuário fecha a aba |
+| Destino configurado por tenant (`/v1/branding` ou app padrão) | Campo novo na `/v1` e validação de URL sem ter para onde apontar hoje. Um destino mal configurado volta a dar 404 |
+| Voltar ao login | O usuário entra e parece que nada aconteceu |
+
+**Atacando:** "quando o Mado existir, a página da sessão fica sobrando." Não fica: o console entra pelo OAuth com `redirect_uri` e não passa por ela. A página continua sendo o destino do login direto e da troca de senha. Se um dia o tenant quiser mandar o login direto para outro lugar, o destino por tenant entra como acréscimo, com `/` como padrão.
 
 ### 6. E-mail de recuperação
 
@@ -117,6 +127,19 @@ O provedor de e-mail gravado pela `/v1` ganha assunto e corpo padrão: "Your ver
   - nenhuma resposta 404 da origem;
   - nenhuma página 404 do frontend.
 - Capturas em `KAGI_E2E_SCREENSHOTS`.
+- O login direto, nos dois tenants, termina na página da sessão, que não oferece MFA a quem já tem. O login pelo `authorize`, com `redirect_uri`, termina no callback com o `code`.
+
+### 8. Swagger da `/v1` aponta para a própria instância
+
+A spec versionada (`kagi/api/openapi/kagi.v1.yaml`) mantém `https://auth.kumi.dev` em `servers`, e o teste de drift continua igual. A página `/v1/docs/` serve a spec com `servers: [{url: "/"}]`, que o Swagger resolve para a origem da página, e com o "Try it out" ligado. Usa o `WithServers` e o `WithTryItOut` que o `apidocs` da `libs/kumi-openapi` já tem: a lib não muda.
+
+| Opção | Contra |
+|---|---|
+| **`"/"` relativo (escolhida)** | Atrás de um proxy que serve o Kagi sob outro prefixo, o prefixo precisa entrar no `WithServers`, como no Kura |
+| `AUTH_ISSUER` | Num acesso por outro nome (porta local, túnel, BYOC atrás de outro host) o Swagger chama o issuer e não a instância aberta. O CSP da página (`connect-src 'self'`) bloqueia o pedido |
+| Ler o `Host` do pedido | Confia num cabeçalho do cliente para montar a página; o relativo dá o mesmo resultado sem isso |
+
+O "Try it out" só envia o token que o usuário cola em "Authorize". Com `KAGI_API_DOCS=protected` (padrão), a página já exige um token válido para abrir.
 
 | Opção | Contra |
 |---|---|
