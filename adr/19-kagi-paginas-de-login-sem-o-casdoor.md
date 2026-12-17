@@ -108,6 +108,12 @@ O `index.html` é reescrito no build: título, favicon, sem manifest do CDN e te
 
 **Atacando:** "quando o Mado existir, a página da sessão fica sobrando." Não fica: o console entra pelo OAuth com `redirect_uri` e não passa por ela. A página continua sendo o destino do login direto e da troca de senha. Se um dia o tenant quiser mandar o login direto para outro lugar, o destino por tenant entra como acréscimo, com `/` como padrão.
 
+**Sessão ativa e volta ao `authorize`.** O app do console nasce com `EnableAutoSignin`. Com sessão no tenant, o `authorize` emite o `code` sem pedir clique em "Continuar como ana", como qualquer IdP OIDC faz sem `prompt=login`. Isso também vale para a volta ao `authorize` depois de configurar o MFA, que antes parava nesse botão. Os apps de tenants já provisionados não mudam: não há clientes em produção.
+
+**Troca voluntária de senha.** A página da sessão apaga o `signinUrl` guardado na aba antes de abrir a troca, e a troca volta para `/`. Antes, um `signinUrl` que sobrava de outro fluxo na mesma aba (por exemplo, a recuperação de outro tenant) mandava o usuário para o login errado.
+
+**Configuração da página.** A configuração que o servidor injeta nas páginas (meta `casdoor-web-config` e cookie `jsonWebConfig`) sai sem `staticBaseUrl` (`https://cdn.casbin.org`) e sem `defaultApplication` (`app-built-in`). As telas da Kumi não carregam nada desse CDN. Ícones de provedor federado sem logo próprio passam a não ter imagem (pendência 6).
+
 ### 6. E-mail de recuperação
 
 O provedor de e-mail gravado pela `/v1` ganha assunto e corpo padrão: "Your verification code", com o código (`%s`) e o nome do usuário. É o modelo que o Casdoor usa no envio. Personalizar o texto por tenant fica pendente.
@@ -117,7 +123,7 @@ O provedor de e-mail gravado pela `/v1` ganha assunto e corpo padrão: "Your ver
 `kagi/e2e/login_pages_integration_test.go` (tag `integration`):
 
 - Postgres, Redpanda e Mailpit por Testcontainers, como os outros e2e.
-- **Chromium em container** (`chromedp/headless-shell`), dirigido pelo `chromedp` (Go, MIT). O container alcança o fork por `host.docker.internal` (`host-gateway`). Nada de SaaS nem conta, e nenhum browser instalado na máquina.
+- **Chromium em container** (`chromedp/headless-shell`, fixado por digest, Chromium 160), dirigido pelo `chromedp` (Go, MIT). O teste espera o `/json/version` do Chromium, não só a porta. Os campos são preenchidos com `Input.insertText`, porque o `SendKeys` e o `SetValue` do chromedp v0.16 não funcionam com o Chromium atual da imagem. O container alcança o fork por `host.docker.internal` (`host-gateway`). Nada de SaaS nem conta, e nenhum browser instalado na máquina.
 - O fork sobe com o build real do frontend (`web/build`, que precisa ser gerado antes).
 - **Tenant de plataforma, sem marca:** `/login` redireciona; marca Kumi; login do admin de bootstrap; MFA obrigatório configurado com TOTP; home; troca de senha (com a regra de tamanho legível); sair; login com senha nova e TOTP; recuperação pelo e-mail no Mailpit; login com a senha recuperada.
 - **Tenant cliente, com marca:** `authorize` do console; marca do tenant (título, logo servido por HTTPS); login; MFA; o callback do console recebe o `code`; login direto; troca de senha; recuperação; login.
@@ -155,6 +161,7 @@ O "Try it out" só envia o token que o usuário cola em "Authorize". Com `KAGI_A
     - `routers/branding.go` (2 marcadores);
     - `controllers/mfa.go` (o rótulo do TOTP, 2 linhas no lugar de 6);
     - `main.go` (1 chamada);
+    - `conf/web_config.go` (1 chamada);
   - frontend: nenhum arquivo do upstream muda; tudo é arquivo novo em `web/src/kumi/`, `web/public/favicon.svg` e o plugin.
 - **Backport:** um patch do upstream num módulo trocado (§4) chega às telas só pelo que a troca reexporta. Um export novo ou mudado num desses módulos precisa ser revisto na troca.
 - O `index.html` do upstream mudar quebra o build Kumi de propósito.
@@ -167,3 +174,4 @@ O "Try it out" só envia o token que o usuário cola em "Authorize". Com `KAGI_A
 3. A troca de senha voluntária reaproveita a página da troca obrigatória, e o título diz "You need to update your password".
 4. Fechar também o envio de código para o `built-in` no `send-verification-code` (o corpo não é lido pelo filtro; hoje só a flag e a falta de provedor seguram).
 5. Trocar a marca padrão da Kumi pela identidade visual final quando ela existir.
+6. Logos padrão dos provedores federados servidos pelo próprio Kagi, no lugar do CDN do upstream.
