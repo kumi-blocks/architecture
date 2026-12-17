@@ -25,5 +25,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [21](adr/21-fim-do-hashira-tenants-pelo-kanri-e-rls-nos-produtos.md) | Fim do Hashira: tenants pelo Kanri e RLS nos produtos |
 | [22](adr/22-chave-da-licenca-e-pacote-do-byoc.md) | Chave de assinatura da licença e pacote do BYOC |
 | [23](adr/23-kiroku-trilha-de-auditoria-do-cliente.md) | Kiroku, a trilha de auditoria do cliente |
+| [25](adr/25-correcoes-do-kiroku-revogacao-ator-de-app-produto-contratado.md) | Correções achadas no Kiroku: revogação, ator de app, produto contratado e rota |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.

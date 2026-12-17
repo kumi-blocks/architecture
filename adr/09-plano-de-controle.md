@@ -126,7 +126,7 @@ O `tid` do token e o id do tenant no Kanri são a mesma chave (ADR-0029).
 
 **Kagi fora do ar não atrasa a suspensão.** A mudança de estado é gravada no Kanri e publicada no registro na mesma transação. Os produtos recusam em segundos, e o Kagi só alcança depois (sem tokens novos). O contrário também vale, e é o que limita o pior caso (seção 4.5).
 
-**Trava de emergência (break-glass).** Se o Kanri estiver fora e for preciso parar um tenant (fraude), a operação usa o Kagi: `POST /v1/tenants/{id}/lock` desativa a organização e publica `kagi.access.revoked` com a chave `(tid)` (`03` D2). Os tokens em uso caem em segundos e não saem tokens novos. O reconciliador do Kanri nunca reativa uma organização travada. Destravar é explícito, e quando o Kanri volta a operação registra a suspensão nele.
+**Trava de emergência (break-glass).** Se o Kanri estiver fora e for preciso parar um tenant (fraude), a operação usa o Kagi: `POST /v1/tenants/{id}/lock` desativa a organização e publica `kagi.access.revoked.v1` com a chave `(tid)` (`03` D2). Os tokens em uso caem em segundos e não saem tokens novos. O reconciliador do Kanri nunca reativa uma organização travada. Destravar é explícito, e quando o Kanri volta a operação registra a suspensão nele.
 
 ### 4. Como os produtos recebem o estado do tenant
 
