@@ -16,5 +16,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [09](adr/09-plano-de-controle.md) | Plano de controle (Kanri) |
 | [10](adr/10-documentacao-de-api.md) | Documentação de API |
 | [11](adr/11-indices-em-tabelas-particionadas-do-kura.md) | Índices nas tabelas particionadas do Kura |
+| [13](adr/13-kanri-e-registro-de-tenants.md) | Kanri e o registro de tenants nos produtos |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
