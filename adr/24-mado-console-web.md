@@ -97,7 +97,7 @@ O BFF atende todos os tenants e precisa se autenticar como `<tid>.console` de ca
 | Um repositório de contratos compartilhado | Mais um repositório e mais um passo em todo PR de produto | Rejeitada |
 | **Cópia dos YAML gerados em `mado/contracts/`, embutida no binário por `go:embed` e usada para gerar os tipos da SPA** | A cópia pode ficar para trás | **Escolhida** |
 
-- `make contracts` copia `kagi/kagi/api/openapi/kagi.v1.yaml`, `kanri/api/openapi/kanri.v1.yaml`, `kura/api/openapi/kura.v1.yaml`, `nagare/api/openapi/nagare.v1.yaml` e, quando existir, o do Kiroku. Um job do CI compara a cópia com o `develop` de cada produto e falha quando diverge: atualizar o contrato é um PR no Mado, que regenera os tipos e mostra o que quebrou.
+- `make contracts` copia `kagi/kagi/api/openapi/kagi.v1.yaml`, `kanri/api/openapi/kanri.v1.yaml`, `kura/api/openapi/kura.v1.yaml`, `nagare/api/openapi/nagare.v1.yaml` e `kiroku/api/openapi/kiroku.v1.yaml`. Um job do CI compara a cópia com o `develop` de cada produto e falha quando diverge: atualizar o contrato é um PR no Mado, que regenera os tipos e mostra o que quebrou.
 - Na subida, para cada serviço instalado, o BFF lê o contrato com `auth.NewRoutePolicyFromOpenAPI` (operação → permissão) e monta um `http.ServeMux` com os padrões `"METHOD /caminho"`. Uma chamada a `/api/<serviço>/<caminho>` que não casa com nenhuma operação responde 404 no BFF e não sai para o produto.
 - A operação é de dinheiro quando a permissão dela está em `auth.MoneyPermissions`. A fonte é a mesma que o produto usa.
 - **Versões:** o contrato da cópia pode ser mais novo do que o serviço instalado. O 404 ou 405 do produto chega à tela como "não disponível nesta versão". Não há tabela de versão mínima.
@@ -178,8 +178,9 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 ### 7. Step-up de MFA
 
-- **Antes de enviar.** Uma operação de dinheiro com sessão sem `mfa` no `amr` não sai do BFF: 401 `application/problem+json` com `code: MADO-0001` (`step_up_required`) e a URL de `/bff/login?step_up=1&return_to=…`. A SPA guarda o rascunho e a `Idempotency-Key`, mostra a confirmação do desenho e segue a URL.
-- **Depois de enviar.** Uma resposta 401 de qualquer produto com `insufficient_user_authentication` (RFC 9470) vira a mesma resposta `MADO-0001`. É o que cobre o Kanri (suspender, encerrar, aprovar) sem uma segunda lista de operações.
+- **Antes de enviar.** Uma operação de dinheiro (`MoneyPermissions` da `kumi-auth`) ou do ciclo de vida do tenant (`kanri:tenants:lifecycle`: suspender, reativar, pedir e aprovar encerramento) com sessão sem `mfa` no `amr` não sai do BFF: 401 `application/problem+json` com `code: MADO-0001` (`step_up_required`) e a URL de `/bff/login?step_up=1&return_to=…`. A SPA guarda o rascunho e a `Idempotency-Key`, mostra a confirmação do desenho e segue a URL.
+- **Depois de enviar.** Uma resposta 401 de qualquer produto com `insufficient_user_authentication` (RFC 9470) vira a mesma resposta `MADO-0001`.
+- **Por que o ciclo de vida está na lista de antes.** O Kanri recusa sem MFA com o próprio `403 KANRI-0003`, não com o 401 do RFC 9470, então a regra de depois não o pega. A permissão entra na lista do BFF em vez de o BFF traduzir um código de produto. Quando o Kanri responder pelo RFC 9470, a entrada pode sair.
 - O step-up pede `prompt=login`. O MFA vale o resto da sessão de até 8 h, contadas do primeiro login.
 - **Dependência a verificar no Kagi:** com `prompt=login`, o cookie de "lembrar MFA" não pode pular o segundo fator, senão o step-up volta sem `mfa` e repete. Fica coberto no e2e; se falhar, é uma mudança no Kagi registrada como dependência.
 
@@ -234,7 +235,9 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 | `private_key_jwt` no app de console (seção 2) | **não existe** | o e2e configura o app do tenant de teste direto no Kagi do contêiner; registrar card no Kagi |
 | `prompt=login` ignora o MFA lembrado (seção 7) | **a verificar** | o e2e confere; se falhar, card no Kagi |
 | Medição de uso no Kanri (`GET /v1/tenant/usage`) | **não existe** | a tela mostra plano, limites e `usage_blocked`, sem uso |
-| OpenAPI do Kiroku | em andamento (KUM-128) | Auditoria entra quando o contrato chegar |
+| OpenAPI do Kiroku | existe (`kiroku/api/openapi/kiroku.v1.yaml`) | copiado para `contracts/`; Auditoria no console |
+| Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
+| Leitura do pedido de encerramento em aberto no Kanri | **não existe** | quem pede vê o prazo na resposta; o outro operador vê sempre "Aprovar encerramento", e o Kanri recusa com `KANRI-0004` quando não há pedido |
 | Chart guarda-chuva do BYOC | **não existe** | o chart do Mado fica pronto para ser dependência |
 
 ## Ataque à escolha
