@@ -1,6 +1,6 @@
 # 24: Mado, o console web da Kumi
 
-- **Status:** Proposto em 2026-12-17 (KUM-129), para aceite do usuário
+- **Status:** Aceito em 2026-12-17 (KUM-129)
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: console Mado (desenho aprovado em 17/12/2026)" do KUM-54 e a tabela de decisões dele. ADRs 01, 02, 03, 04, 05 (item 8), 06, 09, 10, 13, 14, 16, 19, 20, 21, 22 e 23.
 - **Número:** o 23 é o Kiroku (KUM-128, ainda em branch). Este é o próximo livre.
