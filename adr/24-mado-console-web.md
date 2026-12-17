@@ -341,6 +341,7 @@ As entradas do Kiroku têm `actor.label`, que os produtos não preenchem; a tela
 | Recusar `platform-operator` fora do tenant da plataforma (13.4) | **não existe** | não oferece o profile fora da área da plataforma |
 | Convite, ou senha inicial que expira, ao criar pessoa pela plataforma (13.6) | **não existe** | o BFF orquestra app temporário, pessoa e remoção do app; a senha inicial é gerada e mostrada uma vez |
 | Nome do autor (`actor.label`) nos eventos de auditoria (13.7) | **não preenchido** pelos produtos | resolve o ID pelo Kagi quando pode |
+| `POST /v1/users` com username repetido responder 409, não 500 (13.6) | **responde 500** (chave duplicada no banco) | o operador vê "Kagi indisponível"; tentar outro username |
 | Chart guarda-chuva do BYOC | **não existe** | o chart do Mado entra como dependência quando existir |
 
 ## Ataque à escolha
