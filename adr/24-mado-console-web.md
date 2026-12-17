@@ -226,6 +226,103 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 - Não personifica usuário, nem dá ao operador da Kumi caminho para dado de cliente: a área vem do `tid` e o produto já recusa o token errado (ADR 03, D8; `KANRI-0001`).
 - Não muda nenhum serviço: é mais um cliente da `/v1`.
 
+### 13. Ajustes do primeiro uso (aceito em 2026-12-17)
+
+O primeiro uso local, com todos os serviços reais, levantou doze pontos. Os que são só defeito de tela (o botão "continuar no último tenant" que estoura a largura, as listas que só mostram o item criado depois do F5) não pedem decisão. Os outros têm alternativas e ficam decididos aqui.
+
+**Restrição de todos:** o Mado não muda nenhum serviço (seção 12). O que só o Kagi, o Kanri, o Kura ou o Kiroku resolvem de verdade vira dependência, e o Mado faz o melhor possível até lá sem código que precise ser desfeito depois.
+
+#### 13.1 Nome da pessoa no console
+
+O app de console do Kagi lista só `Properties.scopes` nos `TokenFields`: o ID token e o `/api/userinfo` saem sem nome e sem email, e o `name` que sobra é o ID da pessoa.
+
+| Opção | Complexidade | Cobre quem | Contra |
+|---|---|---|---|
+| A. O SPA lê `GET /v1/users/{sub}` pelo proxy | baixa (um hook) | quem tem `kagi:users:read` (o `tenant-admin`) | o operador e o auditor seguem vendo o ID |
+| B. O BFF lê o mesmo endpoint no login e guarda na sessão | média | os mesmos de A | mais código no login, mesma limitação de escopo |
+| C. O Kagi põe `DisplayName` e `Email` nos `TokenFields` do app de console | nenhuma no Mado | todos | mudança no Kagi |
+
+**Decisão:** C como dependência, que é a fonte certa: o Mado já lê `displayName` e passa a ler `email` quando vierem. Até lá, A, porque o hook é o mesmo da auditoria (13.7) e não some quando C chegar: continua servindo para mostrar outras pessoas. B é descartada: tem a limitação de A com mais código.
+
+#### 13.2 Nome do tenant
+
+| Opção | Contra |
+|---|---|
+| A. O BFF tira o `name` do `GET /kanri/v1/tenant` que já lê para o contrato e devolve `tenant_name` no `/bff/me` | no BYOC (`MADO_CONTRACT_SOURCE=file`) o registro não tem nome |
+| B. O SPA chama o Kanri de novo | segunda chamada para o mesmo dado; precisa de `kanri:tenant:read` exposto como operação |
+| C. Nome da organização no Kagi | o nome do contrato é do Kanri (ADR 13); seria a segunda fonte |
+
+**Decisão:** A. Sem nome (BYOC), o console mostra o ID; na área da plataforma, "Kumi".
+
+#### 13.3 Atraso da projeção do Kura
+
+A consulta do Kura lê uma projeção assíncrona: logo depois de criar, a lista ainda não tem o item e o detalhe responde 404.
+
+| Opção | Complexidade | Contra |
+|---|---|---|
+| A. O SPA põe o item criado (a resposta do `POST`) no cache da lista e do detalhe, reconsulta a lista depois de um intervalo e repete o detalhe enquanto der 404 por alguns segundos | baixa | se a projeção atrasar mais que o intervalo, a reconsulta tira o item até a próxima |
+| B. Consultar em laço até o item aparecer | média | mais requisições, e o laço precisa de limite e de tela de espera |
+| C. Leitura com consistência forte (ler o que acabou de escrever) | nenhuma no Mado | o Kura não oferece |
+
+**Decisão:** A. A resposta do `POST` já é o recurso completo; o cache só antecipa o que a projeção vai mostrar. C entra como dependência possível do Kura, sem card agora: o atraso medido no uso local foi abaixo de um segundo.
+
+#### 13.4 Profiles
+
+Os profiles são um catálogo fixo do Kagi (`identity/adapters/catalog/scopes.yaml`), sem API para criar. O Kagi também aceita dar `platform-operator` a alguém de um tenant de cliente: o token ganha escopos do Kanri, que só não servem porque o Kanri e o Mado conferem o tenant da plataforma.
+
+- **Criar profiles** fica fora do console: é mudança no Kagi. Acesso sob medida para uma pessoa já existe com os escopos extras.
+- **Seleção:** um multi-select (a pessoa pode ter mais de um profile) no lugar das caixas de marcar, com a descrição de cada um.
+- **Filtro:** fora da área da plataforma, o console não oferece `platform-operator`. Esconder na tela não é a proteção: o Kagi recusar esse profile fora do tenant da plataforma entra como dependência.
+
+#### 13.5 Entrar pela página do tenant, com email e senha
+
+Cada tenant tem a sua página no console, `/t/<id>`: quem abre o link sem sessão vai direto para a tela de login do Kagi daquele tenant, que já aceita email e senha. Não é preciso descobrir o tenant pelo email: o endereço já diz qual é.
+
+**Decisão:** `/t/<id>` é a entrada oficial de cada cliente. O operador copia o link na tela do tenant e ao criar a primeira pessoa (13.6); a raiz do console, com o campo de ID e o último tenant lembrado, fica só para quem chega sem o link. Descartado: guardar email e tenant no Mado, que passaria a ter cadastro de pessoa (seção 12). Um endereço por nome (`/t/acme`) depende de o Kanri ter um identificador legível do tenant; fica para depois, sem card.
+
+#### 13.6 Pessoas de clientes criadas pelo operador
+
+O operador que cria tenants e dá planos também cria as pessoas de um tenant: uma tela "Pessoas de clientes" no menu de operação, em que ele escolhe o tenant e cria a pessoa. É usual em SaaS B2B: o suporte faz o cadastro inicial e destrava o cliente que perdeu o único admin.
+
+**O que pesa contra:** a ADR 03 (D8) não dá ao operador caminho para dado de cliente. Quem cria uma pessoa com senha conhecida pode entrar como ela e ver os dados do tenant. O Kagi não tem convite por email nem senha que expira no primeiro acesso.
+
+| Opção | Complexidade | Contra |
+|---|---|---|
+| A. O BFF orquestra: `POST /v1/tenants/{id}/admin-apps` com o token do operador, `client_credentials` desse app, `POST /v1/users` no tenant e `DELETE /v1/apps/{id}` no fim | média | quatro chamadas sem transação; o segredo do app passa pelo BFF; o operador sabe a senha inicial |
+| B. O Kagi cria a pessoa de um tenant numa chamada da plataforma, por convite | nenhuma no Mado | mudança no Kagi |
+| C. Continuar por script | nenhuma | não é produto |
+
+**Decisão:** A, com estes limites:
+
+- Só cria, não lista nem muda as pessoas do tenant: ler a equipe do cliente é dado de cliente.
+- Profiles possíveis: `tenant-admin` e `auditor`. Nunca `platform-operator`.
+- Pede o segundo fator, como o ciclo de vida do tenant (seção 7).
+- A senha inicial é gerada pelo console e mostrada uma vez, junto com o link `/t/<id>`. O operador não a escolhe.
+- O app temporário é apagado no fim. O segredo dele fica só na memória da requisição, e uma nova tentativa recomeça do zero.
+- O Kagi registra a criação na trilha dele, com o operador como autor.
+
+B entra como dependência (convite por email, ou senha inicial que expira no primeiro acesso) e substitui A quando existir: só então o operador deixa de saber a senha. Continua faltando registrar a chave do console no tenant novo (`private_key_jwt`, seção 2): sem isso o cliente não entra no console, e isso segue com o Kagi.
+
+#### 13.7 Autor e ação na auditoria
+
+As entradas do Kiroku têm `actor.label`, que os produtos não preenchem; a tela mostra o ID. A ação aparece como o código (`plan.created`).
+
+**Decisões:**
+
+- **Autor:** a entrada deve levar o nome de quem agiu, gravado pelo produto que publica o evento. É o lugar certo, porque a trilha precisa valer mesmo depois que a pessoa for apagada. Fica como dependência dos produtos e do Kiroku.
+- **Até lá:** a tela resolve o ID pelo mesmo hook de 13.1, com cache, para quem pode ler pessoas. Mostra só o nome; sem permissão, fica o ID.
+- **Ação:** traduzida no i18n do console por código (`plan.created` → "Plano criado"). Um código sem tradução aparece como veio, para uma ação nova de um produto não sumir da tela.
+
+#### 13.8 Fuso horário do ledger
+
+| Opção | Contra |
+|---|---|
+| A. Select com busca sobre a lista IANA do navegador (`Intl.supportedValuesOf("timeZone")`), com o fuso do navegador já escolhido | lista longa, por isso a busca |
+| B. Lista curta fixa (fusos do Brasil) | trava quem opera em outro país |
+| C. Texto livre | é o que existe; o erro só aparece no Kura |
+
+**Decisão:** A. O valor sai no formato que o Kura espera (`America/Sao_Paulo`).
+
 ## Dependências fora do Mado
 
 | Dependência | Situação no código | O que o Mado faz até lá |
@@ -240,6 +337,10 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 | Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
 | Leitura do pedido de encerramento em aberto no Kanri | **não existe** | quem pede vê o prazo na resposta; o outro operador vê sempre "Aprovar encerramento", e o Kanri recusa com `KANRI-0004` quando não há pedido |
 | Chart do Mado (seção 11) | **adiado**: o console roda só localmente por enquanto | nada; entra num card próprio quando o console for implantado |
+| Nome e email no token do app de console (13.1) | **não existe**: `TokenFields` só tem os escopos | lê `displayName` e `email` quando vierem; até lá busca a pessoa pelo proxy, quando pode |
+| Recusar `platform-operator` fora do tenant da plataforma (13.4) | **não existe** | não oferece o profile fora da área da plataforma |
+| Convite, ou senha inicial que expira, ao criar pessoa pela plataforma (13.6) | **não existe** | o BFF orquestra app temporário, pessoa e remoção do app; a senha inicial é gerada e mostrada uma vez |
+| Nome do autor (`actor.label`) nos eventos de auditoria (13.7) | **não preenchido** pelos produtos | resolve o ID pelo Kagi quando pode |
 | Chart guarda-chuva do BYOC | **não existe** | o chart do Mado entra como dependência quando existir |
 
 ## Ataque à escolha
