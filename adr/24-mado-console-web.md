@@ -156,7 +156,7 @@ create table pending_logins (
 
 ### 5. A KEK: `kumi-keys` nos dois cenários
 
-Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIPHER_KEY=mado-sessions` e o `id_hash` da sessão mais o nome da coluna como AAD (uma coluna não pode ser copiada para outra sessão). `NeedsRewrap` na leitura recifra depois de uma rotação.
+Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIPHER_KEY=mado-sessions` e o `id_hash` da sessão mais o nome da coluna como AAD (uma coluna não pode ser copiada para outra sessão). Não há recifragem na leitura: uma sessão vive no máximo 8 h, então depois de uma rotação da KEK as sessões antigas expiram sozinhas.
 
 | Cenário | Provedor | De onde vem a KEK |
 |---|---|---|
