@@ -1,6 +1,6 @@
 # 10: Documentação de API
 
-- **Status:** Proposto em 2026-12-17
+- **Status:** Aceito em 2026-12-17 (decisões D1 a D5 no fim)
 - **Data:** 2026-12-17
 - **Base:** ADR-0009 (contrato no serviço, `kumi-apitools`), ADR-0019 (docs públicas no Mintlify), ADR-0028 (release), ADR 08 (eventos: JSON Schema e AsyncAPI a partir do schema da API)
 - **Revê:**
@@ -26,7 +26,7 @@ O que falta:
 1. o contrato sair do código, com o código como única fonte;
 2. cada rota declarar seus códigos de erro no OpenAPI;
 3. uma doc unificada que cada serviço alimenta, com gate de drift, lint, quebra e changelog;
-4. Swagger UI por serviço, na rota dele (`/ledger/v1/docs`), servido pelo binário e sem CDN.
+4. Swagger UI por serviço, na rota dele (`/kura/v1/docs`), servido pelo binário e sem CDN.
 
 **Achado que pesa contra o design-first atual:** a spec que o oapi-codegen embute (`GetSpec()`) não é o contrato. Ele capitaliza o `operationId` (`listAccounts` vira `ListAccounts`) e remove `required: false`. O gate de drift deste ADR, rodado contra o Kura, acusou a diferença. Ou seja, o binário já não serve o que está commitado.
 
@@ -106,7 +106,7 @@ Assim, a revisão do contrato continua no PR, como no design-first, mas não exi
 
 | Peça | Efeito |
 |---|---|
-| `Install(api, catalog)` | todo erro do huma sai em problem+json com `code`; registra o schema `Problem`; grava o catálogo em `x-kumi-errors` |
+| `Install(api, catalog)` | todo erro do huma sai em problem+json com `code`; registra o schema `Problem`, com `trace_id` (D5); grava o catálogo em `x-kumi-errors` |
 | `Declare(op, ErrInsufficientFunds, ...)` | os erros próprios da operação; código fora do catálogo dá panic no registro |
 | Cadeia comum | entra sozinha em toda rota: `KUMI-0001` (validação), 401 (`KUMI-0002`, `KUMI-0013`), 403 (`KUMI-0004`), 429 (`KUMI-0012`), 500 e 503 (`DefaultChain()`, todos do `kumi-core/errs`) |
 | No spec, por status | `allOf[Problem, {code: enum}]`, um exemplo por código; `x-kumi-error-codes` ordenado na operação; sem a resposta `default` do huma |
@@ -170,10 +170,13 @@ Também rodam `mint validate` e `broken-links`.
 
 **Workflow** (`tools/.github/workflows/openapi-publish.yml`, `workflow_call`):
 
-- no PR do serviço, export, drift, lint e breaking;
-- na tag, um PR `docs: <serviço> <versão>` no repo de docs, com merge automático opcional.
+- em todo PR do serviço (para a `develop` e para a `main`), só export, gate de drift, lint e oasdiff. Nada é publicado no PR nem na `develop`;
+- **a publicação só acontece no merge para a branch de release.** A branch de release é a `main` da `release-pipeline.yml` (ADR-0028): o PR `develop` → `main` com título `Release X.Y.Z`. No merge dele, o workflow repete as conferências e abre o PR `docs: <serviço> <X.Y.Z>` no repo de docs, com a versão tirada do título;
+- o template recusa publicar em qualquer outro evento: o job de publicação só roda em `pull_request` `closed`, com merge, na `release-branch` (padrão `main`). O serviço não tem como pedir publicação num PR comum.
 
-A autenticação é por um GitHub App (`KUMI_DOCS_APP_*`), com token só no repo de docs (`contents` e `pull-requests`). O token vive só em variável de ambiente do processo (`GIT_CONFIG_*`, `GH_TOKEN`), nunca em arquivo nem no `.git/config`.
+A autenticação é pelo GitHub App de release (`KUMI_RELEASE_APP_*`, D1), instalado também no repo de docs com `contents` e `pull-requests` de escrita; o token é pedido só para o repo de docs. O token vive só em variável de ambiente do processo (`GIT_CONFIG_*`, `GH_TOKEN`), nunca em arquivo nem no `.git/config`.
+
+O PR de docs entra sozinho quando o CI do repo de docs fica verde (`auto-merge` ligado por padrão, D2).
 
 **Versionamento:**
 
@@ -187,21 +190,21 @@ A autenticação é por um GitHub App (`KUMI_DOCS_APP_*`), com token só no repo
 
 - `swagger-ui-dist` 5.36.0 via `go:embed`, baixado por script com o `sha512` do npm conferido. Nenhum CDN em runtime.
 - CSP `default-src 'none'`, sem script inline; validador externo desligado.
-- URLs relativas: funciona atrás da borda, que tira o `/ledger`.
+- URLs relativas: funciona sob o prefixo do produto (`/kura/v1/docs`), que a borda não corta.
 - "Try it out" desligado por padrão.
 
 **Java:** o webjar do springdoc. A página dele tem script inline, então a CSP precisa de `'unsafe-inline'` em `script-src`.
 
 | Cenário | Padrão | Por quê |
 |---|---|---|
-| SaaS | pública | O contrato já é público no portal; a página só lê |
+| SaaS | `protected`: exige token (D3) | A documentação pública é a unificada, no portal; a página do serviço é para quem já tem acesso à API |
 | BYOC | pública na rede do cliente | A borda é do cliente; `API_DOCS_MODE=off` ou `protected` esconde |
 | Serviço sem rota na borda | `off` | Nada para mostrar fora do cluster |
 | `protected` | middleware que só verifica o token (`Verifier.VerifyAuthorization`) | Para quem chama com bearer (CLI, curl). As rotas de docs não estão no spec, então a `RoutePolicy` responderia 403. Para pessoas, o caminho é o portal |
 
 ## Plano de migração do Kura e do Nagare (não executado)
 
-O Kura tem 46 operações e 91 schemas; o Nagare tem 11 e 24. O Nagare vai primeiro, para validar o caminho.
+O Kura tem 46 operações e 91 schemas; o Nagare tem 11 e 24. O Nagare vai primeiro, para validar o caminho (D4).
 
 ### Passos por serviço
 
@@ -213,7 +216,7 @@ O Kura tem 46 operações e 91 schemas; o Nagare tem 11 e 24. O Nagare vai prime
    - `Idempotent-Replayed` e `Retry-After` viram campos `header:` na saída;
    - problem+json com `code` vem do `apierr.Install`.
 5. **Roteador:** o `contract.go` e o `contractMux` saem. O `httpkit.NewRouter` usa o `authMux` mais `auth.NewRoutePolicyFromOpenAPI(ExportSpec())`.
-6. **`servers`:** passa a `https://api.kumi.dev/ledger` no Kura (hoje falta o prefixo, e o `check.sh` do repo de docs reprova). No Nagare, `/webhooks` já está certo.
+6. **`servers`:** passa a `https://api.kumi.dev/kura` no Kura e `https://api.kumi.dev/nagare` no Nagare (o `check.sh` do repo de docs reprova sem o prefixo). As rotas já são `/kura/v1/...` e `/nagare/v1/...`, e os escopos `kura:*` e `nagare:*`.
 7. **Equivalência:** antes de apagar o YAML antigo, rodar `oasdiff breaking` do YAML atual contra o `ExportSpec()`. A migração só termina sem quebra, ou com cada diferença aceita por escrito.
 8. **Snapshot e testes:** commitar o snapshot; criar os testes de drift, de política e o Recorder nos testes de integração; ligar o workflow `openapi-publish`.
 9. **Swagger UI:** montar o `kumi-openapi/apidocs` em `/v1/docs`, com `API_DOCS_MODE`.
@@ -262,7 +265,8 @@ O `errgen`, a geração Java e o proto podem ser removidos numa release do `kumi
 ## Consequências
 
 - **Kura e Nagare:** a migração é trabalho de várias PRs e depende do passo 7 (equivalência) para não quebrar clientes.
-- **Mais um App:** o `KUMI_DOCS_APP` precisa ser criado e ter os secrets em cada serviço. O `set-ci-secrets.sh` ainda não o conhece.
+- **Nenhum App novo:** o App de release (D1) precisa ser instalado no repo de docs, com `contents` e `pull-requests` de escrita. Os serviços já têm os secrets `KUMI_RELEASE_APP_*` pela esteira de release.
+- **Docs só na release:** o que está na `develop` não aparece no portal até a próxima release. O gate de drift e o oasdiff continuam em todo PR.
 - **`KUMI-0016` e `KUMI-0017`:** ainda não estão no `kumi-core` do `develop`; estão no trabalho do `kumi-ratelimit` e do `kumi-license`. Quando entrarem no `errs`, as duas definições entram no `DefaultChain()` do `apierr`; até lá, o serviço que já os responde passa `WithChain`.
 - **Java:** o catálogo comum (`KUMI-*`) vive em Go, e as libs Java foram removidas. O primeiro produto Java precisa de um jeito de receber esse catálogo.
 - **Actions desligado na org:** nada roda até ligar. Foi provado localmente:
@@ -271,13 +275,14 @@ O `errgen`, a geração Java e o proto podem ser removidos numa release do `kumi
   - exemplo Go: testes de contrato, `check.sh` sem drift e lint ok;
   - exemplo Java: `mvn test` e `check.sh` sem drift e lint ok;
   - `mint validate` e `broken-links` no esqueleto;
-  - a página do Swagger UI no navegador, atrás de `/ledger`, sem erro de CSP e sem requisição externa;
+  - a página do Swagger UI no navegador, sob `/kura`, sem erro de CSP e sem requisição externa;
   - actionlint e shellcheck.
 
-## Dúvidas para o usuário
+## Decisões aprovadas
 
-1. Um App novo (`KUMI_DOCS_APP`) ou reusar o `KUMI_RELEASE_APP` com acesso ao repo de docs?
-2. O merge do PR de docs é automático com o CI verde (como no ADR-0028) ou alguém revisa?
-3. Swagger UI por serviço: `public` como padrão no SaaS está bom, ou prefere `off` em produção e `public` só em dev?
-4. Migrar o Nagare primeiro (11 operações) para validar o caminho antes do Kura?
-5. O `trace_id` entra no `Problem` documentado agora (o `errs.Problem` já tem o campo) ou só quando o `kumi-core` o preencher em todo erro?
+- **D1. App de publicação:** reusar o GitHub App de release (`KUMI_RELEASE_APP_*`), com permissão no repo de docs. Não há `KUMI_DOCS_APP`.
+- **D2. Merge do PR de docs:** entra sozinho com o CI do repo de docs verde (`auto-merge` ligado por padrão), como no ADR-0028.
+- **D3. Swagger UI no SaaS:** o de cada serviço exige token (`protected`). A documentação pública é a unificada, no portal.
+- **D4. Ordem da migração:** o Nagare migra para o huma antes do Kura.
+- **D5. `trace_id`:** entra agora no `Problem` documentado (o `errs.Problem` já tem o campo).
+- **Publicação só no release:** a doc só é publicada no merge do PR de release na `main`. PRs e `develop` só rodam lint, oasdiff e o gate de drift.

@@ -4,7 +4,7 @@ Aprovadas em bloco pelo usuário em 2026-12-17. Os ADRs `01` a `04` passam a Ace
 
 1. **Torii descontinuado.** A borda só faz transporte (TLS, roteamento por prefixo, normalização do caminho, proteção por IP e conexões) e nunca abre o token. SaaS: Envoy Gateway configurado pela Gateway API. BYOC com 2+ produtos: o gateway do cliente, e o nosso pacote sobe um só se ele não tiver. BYOC só com o Ledger: nenhum gateway nosso.
 2. **Emissor no BYOC só com o Ledger:** o Kagi e o Casdoor vão junto, com o IdP do cliente federado por dentro. O produto aceita um formato de token só, e o perfil `external` sai da `kumi-auth`.
-3. **Prefixo:** cada produto serve sob o próprio prefixo (`/ledger/v1/...`) em todo cenário, e a borda não corta nada.
+3. **Prefixo:** cada produto serve sob o próprio prefixo (`/kura/v1/...`, com escopos `kura:*`) em todo cenário, e a borda não corta nada.
 4. **Cota:** nos planos pagos, a cota estoura e o excedente é cobrado (`soft`). Trial e gratuito têm corte duro (`hard`), por evento, em segundos.
 5. **Rate limit:** no produto, depois de verificar o token. Exato com Valkey no SaaS, em memória no BYOC.
 6. **Licença** em todo cenário, inclusive no SaaS: arquivo assinado verificado offline, na partida e a cada hora. Licença vencida bloqueia operações administrativas e upgrades, nunca o caminho do dinheiro.
