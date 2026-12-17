@@ -107,7 +107,7 @@ O mesmo de A, sem código nosso: o filtro JWT do proxy verifica a assinatura e p
 **O que a borda faz (dona da proteção de transporte):**
 
 - termina o TLS e publica os nomes (`api.<domínio>`, `auth.<domínio>`);
-- roteia por prefixo, um por produto (`/ledger`, `/credito`…), e por método quando o produto separa superfícies (todo `GET` em `/ledger` para o `query-api`, o resto para o `ledger-api`; `HTTPRouteMatch.method` da Gateway API);
+- roteia por prefixo, um por produto (`/kura`, `/credito`…), e por método quando o produto separa superfícies (todo `GET` em `/kura` para o `query-api`, o resto para o `kura-api`; `HTTPRouteMatch.method` da Gateway API);
 - normaliza o caminho para que o roteamento seja correto (barras duplicadas, barra escapada);
 - protege o transporte sem identidade: limite de conexões, de tamanho de header, timeouts, limite de taxa **por IP** contra flood anônimo e, se o operador quiser, um WAF (no SaaS, Coraza com OWASP CRS no Envoy Gateway; no BYOC, o do cliente).
 
@@ -131,7 +131,7 @@ A lista detalhada de donos é do tema 02. Este documento só fixa a fronteira: *
 
 - **Cada produto publica a própria rota.** O chart do produto traz um `HTTPRoute` para o próprio prefixo, ligado a um `Gateway` informado nos values (`gateway.parentRef`). Rota desligada quando não há `Gateway`.
 - **A plataforma, ou o cliente, é dona do `Gateway`.** É o chart `kumi-gateway` que já existe (ADR-0030), sem nome fixo, com `gatewayClass` nos values. `allowedRoutes` limita quais namespaces podem se ligar, e um prefixo já ocupado não é tomado por outro produto (regra de conflito da Gateway API: a rota mais antiga ganha). O CI do chart guarda-chuva confere que os prefixos não colidem.
-- **O produto serve o próprio prefixo.** O Kura responde em `/ledger/v1/...`, e não em `/v1/...` com a borda cortando o prefixo. A URL pública é a mesma nos três cenários, a documentação é uma só, e a borda não precisa reescrever caminho (`ReplacePrefixMatch` é suporte "estendido" da Gateway API, e o gateway do cliente pode não ter).
+- **O produto serve o próprio prefixo.** O Kura responde em `/kura/v1/...`, e não em `/v1/...` com a borda cortando o prefixo. A URL pública é a mesma nos três cenários, a documentação é uma só, e a borda não precisa reescrever caminho (`ReplacePrefixMatch` é suporte "estendido" da Gateway API, e o gateway do cliente pode não ter).
 
 #### A borda em cada cenário
 
@@ -139,7 +139,7 @@ A lista detalhada de donos é do tema 02. Este documento só fixa a fronteira: *
 |---|---|---|---|
 | Gateway | **obrigatório** | **obrigatório** (uma entrada comum) | **ausente da nossa parte** |
 | Quem fornece | nós: Envoy Gateway (Apache-2.0) com o `kumi-gateway` | o `Gateway` que o cliente já tem (Istio, Envoy Gateway, Cilium, nuvem); se não tiver, o chart guarda-chuva instala um (Envoy Gateway ou Traefik), desligável | o cliente expõe o Service do Kura com o que já tem (ingress, gateway, WAF, API manager); o chart do Kura traz um `HTTPRoute` opcional para quem usa Gateway API |
-| Nomes | `api.<domínio>`, `auth.<domínio>` | `api.<domínio do cliente>`, mais `auth` se o Kagi estiver no pacote | o que o cliente escolher; o caminho continua `/ledger/v1/...` |
+| Nomes | `api.<domínio>`, `auth.<domínio>` | `api.<domínio do cliente>`, mais `auth` se o Kagi estiver no pacote | o que o cliente escolher; o caminho continua `/kura/v1/...` |
 | Proteção de transporte | nossa: `ClientTrafficPolicy` e `BackendTrafficPolicy` do Envoy Gateway (conexões, headers, timeouts, taxa por IP), WAF opcional | do cliente, ou a do gateway instalado pelo chart | do cliente |
 | Peças nossas na borda | configuração (`kumi-gateway` + `HTTPRoute` de cada produto) | só os `HTTPRoute`; o `Gateway` é do cliente ou opcional | **nenhuma** |
 | Código do produto | o mesmo | o mesmo | o mesmo |
@@ -211,7 +211,7 @@ Os pontos fracos de E, testados contra os critérios do usuário, e a resposta d
 - **BYOC só com o Ledger:** nenhum gateway nosso. O cliente expõe o Kura com o que já tem. O chart traz um `HTTPRoute` opcional.
 - **O Torii é descontinuado, sem sobrar código Go na borda.** O que ele fazia vai para o produto (token, escopo, tenant ativo, módulo contratado, rate limit) ou para a configuração do gateway (TLS, prefixo, proteção por IP). O `edge-envoy` próprio também sai: no SaaS a entrada é o Envoy Gateway, configurado pela Gateway API.
 - **A borda nunca abre o token,** nem para ler claims, nem para rate limit, nem para log.
-- **Cada produto serve sob o próprio prefixo** (`/ledger/...`), com a mesma URL pública em todo cenário.
+- **Cada produto serve sob o próprio prefixo** (`/kura/...`), com a mesma URL pública em todo cenário.
 
 ## Consequências
 
@@ -232,7 +232,7 @@ A crítica do ADR-0034 à opção A ("não cumpre K2, a borda não recusa rota d
 - **ADR-0014:** quase todo substituído. Sai o Torii como ext_authz e rate limit, saem os headers `x-kumi-*`, sai o Valkey da borda. O Envoy próprio (`edge-envoy`) dá lugar ao Envoy Gateway pela Gateway API. Fica a regra "o Hashira não fica na borda". A frase "dispensar a validação no bloco exige outro ADR" passa a ser o contrário: a borda é que não valida.
 - **ADR-0027:** o Torii sai do Kiban (seções 1, 2 e 10) e a linha "Torii + vários produtos" da seção 4 muda para "uma entrada comum". O Valkey deixa de ser obrigatório para a borda (seção 5). A seção 11.6 fica resolvida pela remoção do acoplamento. A resposta 1(a) do usuário ("Hashira e Torii são plataforma") precisa ser revista para o Torii.
 - **ADR-0030:** o `api` deixa de ser `TLSRoute` em passthrough para o Envoy próprio. Vira um listener HTTPS como os outros, com os `HTTPRoute` dos produtos. Some o motivo do listener por nome contra o curinga (o passthrough), mas ele pode continuar.
-- **Kura:** passa a servir sob `/ledger` (o OpenAPI ganha `servers` ou o prefixo nos caminhos). O chart ganha o `HTTPRoute` opcional. O cache de token verificado e as checagens prévias entram na `kumi-auth`.
+- **Kura:** passa a servir sob `/kura` (o OpenAPI ganha `servers` ou o prefixo nos caminhos). O chart ganha o `HTTPRoute` opcional. O cache de token verificado e as checagens prévias entram na `kumi-auth`.
 
 ### Riscos aceitos
 
@@ -266,7 +266,7 @@ Conferido em 2026-12-17. Existiam o `00` e o `02`; o `03` e o `04` ainda não es
 
 1. **Opção E**, com o Torii descontinuado? Ou manter o Torii só no SaaS como "defesa a mais", aceitando a validação dupla ali?
 2. **Rate limit por tenant:** aceita perder o limite exato na entrada e deixá-lo no produto (decisão do tema 04)?
-3. **Prefixo servido pelo produto** (`/ledger/v1/...` em todo cenário, inclusive no BYOC só com o Ledger), em vez de a borda cortar o prefixo?
+3. **Prefixo servido pelo produto** (`/kura/v1/...` em todo cenário, inclusive no BYOC só com o Ledger), em vez de a borda cortar o prefixo?
 4. **BYOC com 2+ produtos sem Gateway API no cluster do cliente:** o chart guarda-chuva instala um gateway (Envoy Gateway ou Traefik), ou exigimos que o cliente tenha um?
 
 ## Nota de método

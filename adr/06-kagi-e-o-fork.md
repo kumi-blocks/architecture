@@ -103,7 +103,7 @@ O fork deixou de ser só o IdP com patches: o Kagi roda dentro dele e usa o Casd
 
 0. As `/api/*` administrativas, `/organizations` e `/swagger` respondem 404, e a descoberta OIDC responde 200. O admin de bootstrap aparece em `GET /v1/users` do tenant de plataforma.
 1. O Hashira provisiona um tenant pelo tópico `hashira.provisioning.v1`, e o Kagi responde `completed`.
-2. A plataforma cria o app admin do tenant pela `/v1`, e o admin do tenant cria um app M2M com o escopo `ledger:ledgers:read`.
+2. A plataforma cria o app admin do tenant pela `/v1`, e o admin do tenant cria um app M2M com o escopo `kura:ledgers:read`.
 3. O app M2M recebe um token `client_credentials`.
 4. A `kumi-auth` aceita esse token lendo `/.well-known/access-token-jwks`, com o `tid` do tenant e o escopo.
 5. Um IdP OIDC federado é criado e listado pela `/v1/identity-providers`.
