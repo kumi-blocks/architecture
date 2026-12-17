@@ -51,7 +51,7 @@ Quem publica: o Kagi (as ações do `audit_log`, inclusive as que falharam, na t
 
 ### 3. O ator nos eventos
 
-`kumi-auth` ganha `ReadEventActor(ctx)` e `BuildEventActor(ctx, sistema)`: o ator vem dos claims verificados (`app` quando `sub` é vazio ou igual ao `client_id`, senão `user`) e, sem claims, é o sistema (`system`, com o nome do job). O Kura troca `BuildTraceHeaders(ctx)` por `BuildHeaders(ctx, BuildEventActor(ctx, "kura"))` em todo ponto que grava no outbox; holds vencidos, agendamentos e fechamento saem com ator `system`.
+`kumi-auth` ganha `ReadEventActor(ctx)` e `BuildEventActor(ctx, sistema)`: o ator vem dos claims verificados (`app` quando `sub` é vazio ou igual ao `client_id`, senão `user`) — o token de app do Kagi tem `sub = client_id` (ADR 25) e, sem claims, é o sistema (`system`, com o nome do job). O Kura troca `BuildTraceHeaders(ctx)` por `BuildHeaders(ctx, BuildEventActor(ctx, "kura"))` em todo ponto que grava no outbox; holds vencidos, agendamentos e fechamento saem com ator `system`.
 
 `Claims` ganha `Name` (claim `name`) e `TokenID` (`jti`). O `Name` é o que o Kanri mostra como nome do operador.
 
@@ -164,6 +164,7 @@ A classificação dos campos fica no Kiroku, por agregado (`internal/audit/domai
 
 - Spec gerada com huma e `kumi-openapi`, snapshot commitado e teste de drift (ADR 10, 12, 20). As rotas de entradas são `x-kumi-audit: sensitive`: o próprio Kiroku audita quem lê a trilha.
 - O Kagi ganha os escopos no catálogo, a audiência `kiroku` e o papel `auditor` com `kiroku:audit:read` e `kiroku:audit:verify`.
+  - **Atualização (ADR 25):** o `tenant-admin` também recebe `kiroku:audit:read` e `kiroku:audit:verify`.
 
 ### 12. `kiroku.entry.v1` para o SIEM
 

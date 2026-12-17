@@ -231,6 +231,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 - **Tenant:** nos eventos, só o `ce_tenantid`, escrito pelo relay a partir do `tid` da linha do outbox, que o RLS já amarrou ao token (`07`). Nunca no corpo nem no tópico. Evento sem `ce_tenantid` válido vai à DLQ (quarentena).
 - **Nagare:** o tenant da API vem só do `tid` do token; a ingestão grava com o `ce_tenantid`; o RLS impede ler evento de outro tenant. Recurso de outro tenant responde `404` igual ao inexistente.
 - **Assinar exige o módulo:** só se assina um tipo cujo produto o tenant contratou (registro do tenant, `02`). Um tenant que perde o módulo para de receber na ingestão.
+  - **Atualização (ADR 25):** a assinatura de um produto que sai do contrato fica como está e só deixa de receber; filtro só de produto sem contrato responde `403 KUMI-0003`.
 - **Escopos do cliente:**
 
 | Escopo | Permite |
