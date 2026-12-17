@@ -128,6 +128,19 @@ Configuração (`registry.Config`):
 
 `TENANCY_FEED` vazio mantém o comportamento de hoje (resolver estático ou Hashira), com um `WARN` na partida. É um modo temporário, aceito para não quebrar o ambiente de dev, que ainda não tem o tópico nem o Kanri. Sai junto com o pacote `hashira`, o `provisioning` e o `TENANCY_SOURCE` (card próprio, depois do RLS do `07`): aí `TENANCY_FEED` vira obrigatório.
 
+**Por que o `kumi-hashira-client` fica.** Foi pedido tirar o uso dele do Kura e do Nagare e apagar o módulo das libs neste card. Não dá agora, por dois motivos que não dependem do Kanri:
+
+1. **O Kagi importa o módulo.** `identity/eventsapi/provisioning.go` responde à saga `hashira.provisioning.v1` com os tipos do cliente, `platform/bootstrap/start.go` monta esse consumidor e o e2e (`e2e/fork_integration_test.go`) também usa. O Kagi está fora do escopo deste card. Apagar a lib quebra o build dele, porque o `go.mod` aponta para `../libs/kumi-hashira-client`. A `kumi-ratelimit` só carrega o `replace`, sem importar nada, e sai sem custo.
+2. **Kura e Nagare ainda têm um schema por tenant, e é o Hashira que diz qual.** O resolver `hashira` da `kumi-tenancy` busca o schema base do tenant na API do Hashira. O `provisioning` da `kumi-tenancy` cria esse schema quando a saga pede, com o `BlockPlacement` do cliente no contrato do `Provisioner` de cada produto. O registro do Kanri não carrega schema, de propósito (`09` seção 4: o produto não cria nada por tenant). Tirar o cliente sem o RLS deixa o produto sem saber onde estão os dados de um tenant novo.
+
+Alternativa descartada: derivar o schema do `tid` (`t_<tid>`) e criar o schema quando o registro mostra um tenant novo. Funcionaria, mas seria um terceiro mecanismo de provisionamento, com migração de dados dos schemas que o Hashira nomeou. Ele sairia de novo com o RLS, que já é o destino.
+
+O que falta, em ordem:
+
+1. Kagi `/v1` (KUM-120 e o card do `PUT /v1/tenants/{id}`): sai o consumidor da saga e o import do cliente no Kagi.
+2. RLS do `07` no Kura e no Nagare: coluna `tid`, um schema só. Saem o `Provisioner` de cada produto, o pacote `provisioning`, o resolver `hashira`, o `TENANCY_SOURCE` e os testes `hashira_tenancy_test.go` e `provisioning_test.go` do Kura. O `Gate` passa a ser o resolver e o `TENANCY_FEED` vira obrigatório.
+3. Apagar `libs/kumi-hashira-client` e os `require`/`replace` dele no Kura, no Nagare, no Kagi e na `kumi-ratelimit`.
+
 ### 9. BYOC: o arquivo de tenants
 
 `GET /v1/tenants/{id}/registry-file` (escopo `kanri:licenses:read`) devolve a lista com o registro atual do tenant, no formato que o `FileFeed` lê. É o `tenants.json` do `09` seção 5. Quando a emissão de licença entrar no Kanri, o mesmo conteúdo passa a sair no pacote de `GET /v1/licenses/{id}` e esta rota pode sair.
@@ -140,7 +153,7 @@ Configuração (`registry.Config`):
 | Billing (preço, excedente, fatura) | Idem |
 | Emissão de licença no Kanri (`POST /v1/licenses`, pacote BYOC com `license.json` e `tenants.json`) | A ferramenta `kumi-license` já assina; falta o anel de chave no `kumi-keys` do Kanri e o fluxo com o CD |
 | Kagi: `PUT /v1/tenants/{id}`, `lock`/`unlock`, `amr` no access token | Outro repositório, outro dono |
-| Tirar `hashira`, `provisioning`, `TENANCY_SOURCE` e `kumi-hashira-client`; `TENANCY_FEED` obrigatório | Depende do RLS (`07`) nos produtos |
+| Tirar `hashira`, `provisioning`, `TENANCY_SOURCE` e `kumi-hashira-client`; `TENANCY_FEED` obrigatório | Depende do RLS (`07`) nos produtos e da `/v1` do Kagi; ver "Por que o `kumi-hashira-client` fica" na seção 8 |
 | Rate limit pelo `rate` do registro e `resource_limits` no Kura | `kumi-ratelimit` e a contagem na criação são de outro card; o registro já entrega os números |
 | Apagar os dados do tenant nos produtos depois do tombstone (LGPD) | Cada produto apaga por `tid`; precisa do RLS |
 | Criar o tópico e o Kanri no ambiente de dev e no chart | Deploy só quando pedido |
