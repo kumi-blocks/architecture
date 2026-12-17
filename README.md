@@ -16,6 +16,9 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [09](adr/09-plano-de-controle.md) | Plano de controle (Kanri) |
 | [10](adr/10-documentacao-de-api.md) | Documentação de API |
 | [11](adr/11-indices-em-tabelas-particionadas-do-kura.md) | Índices nas tabelas particionadas do Kura |
+| [12](adr/12-nagare-piloto-api-gerada-rate-limit-licenca.md) | Nagare: piloto da API gerada, rate limit e licença |
 | [13](adr/13-kanri-e-registro-de-tenants.md) | Kanri e o registro de tenants nos produtos |
+| [14](adr/14-kagi-v1-completa-e-binario-enxuto.md) | Kagi: `/v1` completa e binário enxuto |
+| [15](adr/15-kumi-events-implementacao-do-08.md) | Implementação do 08 na `kumi-events` |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
