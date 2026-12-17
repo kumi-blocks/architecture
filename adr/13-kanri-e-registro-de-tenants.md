@@ -51,7 +51,9 @@ O Hashira antigo (`services/platform-hashira`) foi lido como referência: idempo
 
 **Tenant de plataforma.** `KANRI_PLATFORM_TENANT_ID` é obrigatório. As rotas de operação só aceitam token com `tid` igual a ele; as rotas `self` (`GET /v1/tenant`) só aceitam o contrário. Um token de cliente com escopo `kanri:*` de operação recebe 403 `KANRI-0001`. O resolver de tenant do Kanri conhece o tenant de plataforma e os tenants do próprio banco.
 
-**Idempotência e auditoria.** Toda escrita exige `Idempotency-Key` (400 `KUMI-0007`). A chave é guardada por `sub` e operação, com o hash do pedido e a resposta, na mesma transação da mudança: a repetição devolve a mesma resposta; outro corpo com a mesma chave é 422 `KUMI-0008`. Toda mudança grava uma linha em `audit_log` (quem, `tid` do token, ação, motivo, versão resultante).
+**Idempotência e auditoria.** Toda escrita exige `Idempotency-Key`; sem ela, a validação do huma responde 400 `KUMI-0001` (o `KUMI-0007` fica para quem chama o caso de uso sem HTTP). A chave é guardada por `sub` e operação, com o hash do pedido e a resposta, na mesma transação da mudança: a repetição devolve a mesma resposta; outro corpo com a mesma chave é 422 `KUMI-0008`. Toda mudança grava uma linha em `audit_log` (quem, `tid` do token, ação, motivo, versão resultante).
+
+**Rotas e escopos.** Pelo item 3 do `05`, cada produto serve sob o próprio prefixo: as rotas deste ADR escritas como `/v1/...` são servidas em `/kanri/v1/...`. Um escopo por rota, como o `10` pede: `kanri:tenants:read`, `kanri:tenants:write` (criar e trocar contrato), `kanri:tenants:lifecycle` (suspender, reativar, pedir e aprovar encerramento), `kanri:registry:write` (republicar), `kanri:licenses:read` (arquivo do registro), `kanri:plans:read`, `kanri:plans:write` e `kanri:tenant:read` (a rota `self` do cliente). Separar `lifecycle` de `write` deixa dar a quem cadastra cliente o poder de criar sem o de suspender.
 
 ### 3. Catálogo de planos e contrato
 
