@@ -63,7 +63,7 @@ mado/
   migrations/mado/            goose, embutidas
   contracts/                  cópia dos OpenAPI dos produtos (seção 3)
   api/openapi/mado.v1.yaml    contrato do /bff, gerado do código
-  web/                        SPA (yarn)
+  web/                        SPA (bun)
   deploy/chart/               chart do Mado (seção 10)
   config/{dev,local}.env
   tests/integration/          Postgres e Kagi em Testcontainers, e2e com chromedp
@@ -195,7 +195,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 ### 9. SPA
 
-- `web/` com yarn 1 e as mesmas versões principais do `kagi/web` (React 19, Vite 5, Tailwind 3, componentes shadcn `new-york`, Radix, lucide, i18next 23), para login e console terem a mesma cara e trocarem componentes.
+- `web/` com bun como gerenciador de pacotes (decisão do dono do produto; o `kagi/web` segue com yarn 1) e as mesmas versões principais do `kagi/web` (React 19, Vite 5, Tailwind 3, componentes shadcn `new-york`, Radix, lucide, i18next 23), para login e console terem a mesma cara e trocarem componentes.
 - Diferente do `kagi/web`, como o desenho decidiu: TanStack Router (rotas tipadas, `/t/$tenant/...`) e TanStack Query (cache e cursor), react-hook-form com zod.
 - Tipos: `openapi-typescript` gera `web/src/api/<serviço>.d.ts` de `contracts/` e `api/openapi/mado.v1.yaml`; `openapi-fetch` com base `/api/<serviço>` e `/bff`. Os arquivos gerados são commitados, e o CI regenera e falha com diferença ou com erro de compilação.
 - Uma pasta de telas por área e produto (`routes/org`, `routes/ledger`, `routes/events`, `routes/ops`, `routes/install`, `routes/audit`). Textos em `web/src/locales/en/*.json` desde a primeira tela.
@@ -207,7 +207,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 - **Go:** testes de unidade com Kagi falso (`httptest`) e integração com Postgres pelo `kumi-testkit` (`pgtest`).
 - **e2e:** em Go, com `testcontainers-go` e `chromedp/headless-shell`, como o `kagi/kagi/e2e`, e não Playwright como o desenho sugeriu: o padrão de e2e de navegador do workspace já é esse, e fica um harness só, sem um runner Node no CI. Sobe Postgres e o Kagi real (`KAGI_IMAGE`, imagem do `develop` do Kagi), provisiona um tenant, entra com senha e TOTP nas telas do Kagi, usa o console e sai. Fecha também a pendência do ADR 16 (telas de login no navegador). Kura e Nagare entram no e2e como contêineres quando as etapas 3 e 4 chegarem.
-- **CI** (`.github/workflows/ci.yml`): o `go-ci.yml` reutilizável do `tools` com `integration-targets`; um job `web` (yarn, lint, typecheck, Vitest, tipos regenerados sem diferença); um job `contracts` (cópia igual ao `develop` de cada produto).
+- **CI** (`.github/workflows/ci.yml`): o `go-ci.yml` reutilizável do `tools` com `integration-targets`; um job `web` (bun, lint, typecheck, Vitest, tipos regenerados sem diferença); um job `contracts` (cópia igual ao `develop` de cada produto).
 
 ### 11. Borda e chart
 
