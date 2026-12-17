@@ -210,7 +210,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 ### 10. Testes e CI
 
 - **Go:** testes de unidade com Kagi falso (`httptest`) e integração com Postgres pelo `kumi-testkit` (`pgtest`).
-- **e2e:** em Go, com `testcontainers-go` e `chromedp/headless-shell`, como o `kagi/kagi/e2e`, e não Playwright como o desenho sugeriu: o padrão de e2e de navegador do workspace já é esse, e fica um harness só, sem um runner Node no CI. Sobe Postgres e o Kagi real (`KAGI_IMAGE`, imagem do `develop` do Kagi), provisiona um tenant, entra com senha e TOTP nas telas do Kagi, usa o console e sai. Fecha também a pendência do ADR 16 (telas de login no navegador). Kura e Nagare entram no e2e como contêineres quando as etapas 3 e 4 chegarem.
+- **e2e:** em Go, com `testcontainers-go` e `chromedp/headless-shell`, como o `kagi/kagi/e2e`, e não Playwright como o desenho sugeriu: o padrão de e2e de navegador do workspace já é esse, e fica um harness só, sem um runner Node no CI. O teste (`make e2e`, job `e2e` do CI) compila o Kagi do código do `develop` (`KAGI_DIR`) em vez de usar uma imagem, porque precisa das telas de login construídas e de configurar o app do tenant direto no banco do Kagi. Sobe Postgres, Redpanda e o navegador em contêineres, provisiona um tenant, entra com senha e TOTP cadastrado na hora nas telas do Kagi, gerencia equipe e apps no Kagi real, faz o step-up com segundo fator, lança uma transação no Kura, cria uma assinatura no Nagare e sai pelo logout do Kagi. Kura, Nagare e o contrato do Kanri são dublês no próprio teste, que conferem os tokens do Kagi real (audiência, DPoP, escopo e `amr`); os binários reais deles entram num passo seguinte. O fluxo do operador (criar, suspender e encerrar tenant com dois operadores) fica coberto pelos testes de integração e do SPA, não pelo e2e. Fecha também a pendência do ADR 16 (telas de login no navegador).
 - **CI** (`.github/workflows/ci.yml`): o `go-ci.yml` reutilizável do `tools` com `integration-targets`; um job `web` (bun, oxfmt, oxlint, typecheck, Vitest, tipos regenerados sem diferença); um job `contracts` (cópia igual ao `develop` de cada produto).
 
 ### 11. Borda e chart
@@ -233,8 +233,8 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 | `amr` no access token do Kagi (ADR 16) | existe (`object/token_jwt.go`) | usa; o e2e confere |
 | `PUT /v1/tenants/{id}` no Kagi | existe (`applyTenantState`) | nada a fazer |
 | Logout do Kagi com retorno | existe; falta só a raiz do console em `KAGI_CONSOLE_REDIRECT_URIS` | configura no chart e no e2e |
-| `private_key_jwt` no app de console (seção 2) | **não existe** | o e2e configura o app do tenant de teste direto no Kagi do contêiner; registrar card no Kagi |
-| `prompt=login` ignora o MFA lembrado (seção 7) | **a verificar** | o e2e confere; se falhar, card no Kagi |
+| `private_key_jwt` no app de console (seção 2) | **não existe** | o e2e grava a credencial federada do app de console do tenant de teste direto no banco do Kagi (`application.federated_credentials`); registrar card no Kagi |
+| `prompt=login` ignora o MFA lembrado (seção 7) | existe; o e2e pede o código de novo no step-up | nada |
 | Medição de uso no Kanri (`GET /v1/tenant/usage`) | **não existe** | a tela mostra plano, limites e `usage_blocked`, sem uso |
 | OpenAPI do Kiroku | existe (`kiroku/api/openapi/kiroku.v1.yaml`) | copiado para `contracts/`; Auditoria no console |
 | Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
