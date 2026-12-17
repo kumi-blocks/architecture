@@ -36,12 +36,12 @@ Falta decidir a chave (algoritmo, onde vive, rotação e revogação), como o pa
 | Variável de ambiente `LICENSE_SIGNING_KEY` (o que a CLI fazia) | A variável vaza para processos filhos, para `ps eww` e para o histórico do shell se for escrita à mão | Rejeitada; sai da CLI |
 | AWS KMS | Não é self-hosted; prende a chave raiz da Kumi a uma conta de nuvem | Rejeitada; o fator `awskms` sai da CLI (e o SDK da AWS com ele) |
 | HSM ou YubiKey por PKCS#11 | cgo e driver nativo na CLI; o Kanri precisa assinar sem uma pessoa com o token na mão | Rejeitada na v1 |
-| **Agora: chave gerada offline, guardada cifrada com `age` (senha no gerenciador de senhas), entregue à CLI só pela entrada padrão** | Depende de disciplina de quem opera; a chave fica em memória do processo durante a assinatura | **Escolhida para a fase 1** |
+| **Agora: chave gerada offline, guardada cifrada em PKCS#8 com `openssl` ou com `age` (senha no gerenciador de senhas), entregue à CLI só pela entrada padrão** | Depende de disciplina de quem opera; a chave fica em memória do processo durante a assinatura | **Escolhida para a fase 1** |
 | **Depois: a mesma chave importada no OpenBao/Vault Transit, não exportável, assinando pela porta `kumi-keys`** | Exige o OpenBao no ar para emitir (não para verificar) | **Escolhida para o Kanri** |
 
 Fase 1 (até o Kanri emitir):
 
-- A chave é gerada por `openssl` e vai direto, por pipe, para o `age -p`. O texto aberto da chave nunca é gravado. O arquivo cifrado fica fora de qualquer repositório, com uma cópia num segundo meio (pendrive cifrado ou cofre do gerenciador de senhas). A senha do `age` fica no gerenciador de senhas.
+- A chave é gerada por `openssl` e vai direto, por pipe, para a cifra: `openssl pkcs8 -topk8 -v2 aes-256-cbc` (a usada na chave `v1`, sem instalar nada) ou `age -p`, que deriva a senha com scrypt e resiste melhor a força bruta. Com o `openssl` do macOS, a senha tem de ser longa e aleatória. O texto aberto da chave nunca é gravado. O arquivo cifrado fica fora de qualquer repositório, com uma cópia num segundo meio (pendrive cifrado ou cofre do gerenciador de senhas). A senha fica no gerenciador de senhas.
 - A CLI recebe a chave com `-key-stdin`: `age -d … | kumi-license issue-byoc -key-stdin …`. Ela não lê arquivo de chave, não aceita a chave por argumento, não grava a chave e não a escreve em log nem em mensagem de erro (os erros do parser não carregam bytes da chave).
 
 Fase 2 (Kanri): a chave é importada no Transit (`transit/keys/kumi-license/import`, BYOK) como `ecdsa-p256`, `exportable=false`, `allow_plaintext_backup=false`. O `kid` não muda, então nenhuma release é necessária. O Kanri e a CLI assinam com `KEYS_PROVIDER=vault` e o anel `kumi-license` (`LICENSE_SIGNING_RING`). A cópia cifrada da fase 1 continua guardada offline como recuperação de desastre: perder a chave obriga uma release com chave nova **e** a atualização de todo cliente BYOC, o que é bem mais caro do que manter um backup cifrado.
@@ -105,17 +105,17 @@ Os binários de operação e desenvolvimento ficam em `tools` (`dev-issuer`, `ku
 Comandos (`go build -o .bin/kumi-license .` em `tools/kumi-license`):
 
 ```bash
-age -d license-signing-v1.pem.age | kumi-license public-key -key-stdin
+openssl pkcs8 -in license-signing-v1.p8 | kumi-license public-key -key-stdin
 ```
 
 ```bash
-age -d license-signing-v1.pem.age | kumi-license issue-byoc -key-stdin \
+openssl pkcs8 -in license-signing-v1.p8 | kumi-license issue-byoc -key-stdin \
   -customer acme -deployment-id acme-prod -tenant-id 019400d2-5c1e-7a00-8000-000000000001 \
   -products kura,nagare -expires-at 2027-12-31T00:00:00Z -out-dir ./acme-prod
 ```
 
 ```bash
-age -d license-signing-v1.pem.age | kumi-license issue -key-stdin \
+openssl pkcs8 -in license-signing-v1.p8 | kumi-license issue -key-stdin \
   -customer acme -deployment-id acme-saas -products kura -expires-at 2027-12-31T00:00:00Z -out license.jwt
 ```
 
@@ -134,7 +134,7 @@ kumi-license verify -file ./acme-prod/license.jwt [-trusted-keys keys.json]
 
 ## Ataque à escolha
 
-1. **"A chave privada na memória da CLI é o mesmo risco de um arquivo."** Não. O arquivo some com um backup ou com um disco esquecido. A memória vive o tempo de uma assinatura, e o texto aberto nunca toca o disco. Quem tem acesso ao processo da máquina de quem emite já tem a senha do `age`. Na fase 2, nem a memória: a chave fica no Transit.
+1. **"A chave privada na memória da CLI é o mesmo risco de um arquivo."** Não. O arquivo some com um backup ou com um disco esquecido. A memória vive o tempo de uma assinatura, e o texto aberto nunca toca o disco. Quem tem acesso ao processo da máquina de quem emite já tem a senha da chave. Na fase 2, nem a memória: a chave fica no Transit.
 2. **"Por que não ir direto para o Transit?"** Não existe OpenBao no ambiente hoje, e subir um cofre só para assinar meia dúzia de licenças por ano é mais infraestrutura para operar do que risco a reduzir. O caminho de importação mantém o `kid`, então começar offline não cria dívida de release.
 3. **"Sem revogação individual, uma licença vazada vale até vencer."** Vale para o `deployment_id` dela, e o binário do cliente já está na mão dele. A licença limita o uso legítimo, não um adversário com o binário (ADR 04).
 4. **"Um `tenants.json` sem assinatura deixa o cliente se dar mais limites."** No BYOC não há limite de plano para tirar (sem `rate` e sem `resource_limits`), e o produto só sobe se estiver na licença assinada.
