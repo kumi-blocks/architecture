@@ -195,8 +195,10 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 ### 9. SPA
 
-- `web/` com bun como gerenciador de pacotes (decisão do dono do produto; o `kagi/web` segue com yarn 1) e as mesmas versões principais do `kagi/web` (React 19, Vite 5, Tailwind 3, componentes shadcn `new-york`, Radix, lucide, i18next 23), para login e console terem a mesma cara e trocarem componentes.
-- Diferente do `kagi/web`, como o desenho decidiu: TanStack Router (rotas tipadas, `/t/$tenant/...`) e TanStack Query (cache e cursor), react-hook-form com zod.
+- `web/` com bun e as versões mais recentes de tudo, por decisão do dono do produto, em vez de copiar as do `kagi/web`: React 19, Vite 8, Tailwind 4, i18next 27, Vitest 5. Os componentes vêm da CLI do shadcn (`shadcn add`, base Radix, preset Nova), não copiados do `kagi/web`; o console e as telas de login deixam de trocar componentes.
+- TanStack Router (rotas tipadas, `/t/$tenant/...`) e TanStack Query (cache e cursor), react-hook-form com zod.
+- Lint com oxlint, com as regras que usam tipos (`oxlint-tsgolint`), e formatação com oxfmt, no lugar de ESLint e Prettier.
+- TypeScript 7 no typecheck. O gerador de tipos (`openapi-typescript`) ainda usa a API JS do TypeScript, que o 7 não expõe, então o TypeScript 6 fica instalado só para ele.
 - Tipos: `openapi-typescript` gera `web/src/api/<serviço>.d.ts` de `contracts/` e `api/openapi/mado.v1.yaml`; `openapi-fetch` com base `/api/<serviço>` e `/bff`. Os arquivos gerados são commitados, e o CI regenera e falha com diferença ou com erro de compilação.
 - Uma pasta de telas por área e produto (`routes/org`, `routes/ledger`, `routes/events`, `routes/ops`, `routes/install`, `routes/audit`). Textos em `web/src/locales/en/*.json` desde a primeira tela.
 - CSP: `script-src` fica em `'self'` (herdado de `default-src`); `style-src` aceita `'unsafe-inline'`, porque o Sonner e o Radix (por `react-remove-scroll`) injetam `<style>`. Estilo inline não executa código; a regra que importa contra XSS é a de script.
@@ -208,7 +210,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 - **Go:** testes de unidade com Kagi falso (`httptest`) e integração com Postgres pelo `kumi-testkit` (`pgtest`).
 - **e2e:** em Go, com `testcontainers-go` e `chromedp/headless-shell`, como o `kagi/kagi/e2e`, e não Playwright como o desenho sugeriu: o padrão de e2e de navegador do workspace já é esse, e fica um harness só, sem um runner Node no CI. Sobe Postgres e o Kagi real (`KAGI_IMAGE`, imagem do `develop` do Kagi), provisiona um tenant, entra com senha e TOTP nas telas do Kagi, usa o console e sai. Fecha também a pendência do ADR 16 (telas de login no navegador). Kura e Nagare entram no e2e como contêineres quando as etapas 3 e 4 chegarem.
-- **CI** (`.github/workflows/ci.yml`): o `go-ci.yml` reutilizável do `tools` com `integration-targets`; um job `web` (bun, lint, typecheck, Vitest, tipos regenerados sem diferença); um job `contracts` (cópia igual ao `develop` de cada produto).
+- **CI** (`.github/workflows/ci.yml`): o `go-ci.yml` reutilizável do `tools` com `integration-targets`; um job `web` (bun, oxfmt, oxlint, typecheck, Vitest, tipos regenerados sem diferença); um job `contracts` (cópia igual ao `develop` de cada produto).
 
 ### 11. Borda e chart
 
