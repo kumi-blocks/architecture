@@ -137,7 +137,7 @@ Alternativa descartada: derivar o schema do `tid` (`t_<tid>`) e criar o schema q
 
 O que falta, em ordem:
 
-1. Kagi `/v1` (KUM-120 e o card do `PUT /v1/tenants/{id}`): sai o consumidor da saga e o import do cliente no Kagi.
+1. Kagi: o KUM-120 entregou a `/v1` em huma, mas manteve o consumidor da saga e o import do cliente. O card do `PUT /v1/tenants/{id}` tira os dois junto com a fonte `hashira` do registro do Kagi.
 2. RLS do `07` no Kura e no Nagare: coluna `tid`, um schema só. Saem o `Provisioner` de cada produto, o pacote `provisioning`, o resolver `hashira`, o `TENANCY_SOURCE` e os testes `hashira_tenancy_test.go` e `provisioning_test.go` do Kura. O `Gate` passa a ser o resolver e o `TENANCY_FEED` vira obrigatório.
 3. Apagar `libs/kumi-hashira-client` e os `require`/`replace` dele no Kura, no Nagare, no Kagi e na `kumi-ratelimit`.
 
