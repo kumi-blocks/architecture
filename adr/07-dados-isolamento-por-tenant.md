@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 
 ## Contexto
-No SaaS multi-tenant, vários clientes dividem o banco de cada produto. No BYOC, a instalação é de um cliente só. O Kura já guarda todos os tenants nas mesmas tabelas, com a coluna `tid`, e as tabelas são particionadas por período (ADR-0035). O isolamento hoje depende de toda consulta filtrar por `tid`.
+No SaaS multi-tenant, vários clientes dividem o banco de cada produto. No BYOC, a instalação é de um cliente só. O Kura já guarda todos os tenants nas mesmas tabelas, com a coluna `tid`, e as tabelas são particionadas por período (ADR-0035, hoje ADR 11). O isolamento hoje depende de toda consulta filtrar por `tid`.
 
 ## Opções consideradas
 1. **Coluna `tid` só com filtro na consulta (estado atual):** barato, mas um `WHERE` esquecido vaza dado entre clientes.
@@ -52,4 +52,4 @@ Postgres 18.7 em container, 20 tenants no mesmo schema, 100 mil transações int
 
 - Nas buscas por chave, o RLS custa de 0,004 a 0,035 ms por consulta, o preço de avaliar o predicado e o `current_setting`. O plano é o mesmo.
 - A página de transações custa 25 vezes mais, mas o custo é do isolamento, não do RLS: o mesmo valor aparece com `tenant_id` escrito na consulta. A chave de `read.transactions` é `(id, tenant_id)`, então a página percorre o índice por `id` e descarta as linhas dos outros tenants, e o custo cresce com o número de tenants no schema. Um índice `(tenant_id, id)` não resolve: o planejador do Postgres 18 dá o mesmo custo aos dois e fica com a chave primária. Com a chave `(tenant_id, id)`, a mesma página custa 0,018 ms. O mesmo vale para as outras tabelas do `read` paginadas por `id` (`holds`, `scheduled_transactions`, `ledgers`, `accounts`, `holders`, `assets`).
-- Pendência: trocar a chave dessas tabelas do `read` para `(tenant_id, id)`, por expand/contract.
+- Resolvido no ADR 11: a chave dessas tabelas do `read` passa a ser `(tenant_id, id)`, por expand/contract (`read` 00007 e 00008).
