@@ -1,0 +1,19 @@
+# Kumi: arquitetura
+
+Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um ADR, em português.
+
+| ADR | Tema |
+|---|---|
+| [00](adr/00-contexto.md) | Contexto comum e requisitos |
+| [01](adr/01-borda.md) | Borda em cada cenário |
+| [02](adr/02-validacao-unica.md) | Dono de cada validação |
+| [03](adr/03-seguranca-do-token.md) | Modelo de ameaças do token |
+| [04](adr/04-planos-cotas-licenca.md) | Planos, cotas, rate limit e licença |
+| [05](adr/05-decisoes-aprovadas.md) | Decisões aprovadas de borda e acesso |
+| [06](adr/06-kagi-e-o-fork.md) | Kagi como fork do Casdoor |
+| [07](adr/07-dados-isolamento-por-tenant.md) | Isolamento dos dados por tenant (RLS) |
+| [08](adr/08-eventos-e-streaming.md) | Eventos e streaming |
+| [09](adr/09-plano-de-controle.md) | Plano de controle (Kanri) |
+| [10](adr/10-documentacao-de-api.md) | Documentação de API |
+
+Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
