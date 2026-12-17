@@ -217,6 +217,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 - **Borda.** `console.<domínio>` vai inteiro para o Mado (`/`, `/t/*`, `/bff/*`, `/api/*`, `/assets/*`), pela Gateway API no SaaS (ADR 01) e pelo gateway do cliente no BYOC.
 - **Chart.** `mado/deploy/chart`, o primeiro chart de serviço do workspace: Deployment (réplicas sem estado), Service, HTTPRoute opcional, Secret da KEK (BYOC), ConfigMap com as URLs dos produtos e a fonte do contrato, montagem da licença e do `tenants.json` quando `contract.source=file`, Job de migração.
+- **Adiado no KUM-129.** O chart não foi feito neste card, por decisão do dono do produto: o Mado roda só localmente por enquanto (`make run`, `config/local.env`). A borda e o chart acima continuam sendo o desenho para quando o console for implantado.
 - **BYOC.** O chart guarda-chuva ainda não existe em nenhum repositório. Quando existir, o Mado entra como dependência com `mado.enabled: true` por padrão. Criar o chart guarda-chuva não é escopo deste card.
 
 ### 12. O que o Mado não faz
@@ -238,7 +239,8 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 | OpenAPI do Kiroku | existe (`kiroku/api/openapi/kiroku.v1.yaml`) | copiado para `contracts/`; Auditoria no console |
 | Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
 | Leitura do pedido de encerramento em aberto no Kanri | **não existe** | quem pede vê o prazo na resposta; o outro operador vê sempre "Aprovar encerramento", e o Kanri recusa com `KANRI-0004` quando não há pedido |
-| Chart guarda-chuva do BYOC | **não existe** | o chart do Mado fica pronto para ser dependência |
+| Chart do Mado (seção 11) | **adiado**: o console roda só localmente por enquanto | nada; entra num card próprio quando o console for implantado |
+| Chart guarda-chuva do BYOC | **não existe** | o chart do Mado entra como dependência quando existir |
 
 ## Ataque à escolha
 
@@ -256,6 +258,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 ## Para depois
 
+- Chart do Mado e a borda `console.<domínio>` (seção 11), adiados no KUM-129.
 - Apelido legível do tenant na URL (`/t/acme`).
 - Tela de uso, quando o Kanri medir.
 - Português ligado nas traduções.
