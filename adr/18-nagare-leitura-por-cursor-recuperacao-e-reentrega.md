@@ -81,7 +81,7 @@ Todas sob `/nagare/v1`, tenant só do `tid` do token, rate limit e licença como
 - **`wait`** (0 a 20 s): long polling. Se a página sai vazia, o Nagare tenta de novo a cada 500 ms até ter evento ou acabar o tempo. Cada tentativa é uma consulta curta; nenhuma conexão do banco fica presa.
 
 **`recover`:**
-- Corpo `{since, until?}`. `since` dentro da retenção, senão `422`. `until` padrão agora.
+- Corpo `{since, until?}`. `since` dentro da retenção, senão `400 KUMI-0001` no campo `body.since`. `until` padrão agora.
 - Para cada evento casado: se a entrega não existe, cria; se existe e não está `pending`, volta para `pending` com tentativas e validade zeradas (o histórico de tentativas fica). Uma `pending` fica como está. O `webhook-id` é o mesmo: o dedup do cliente absorve o que ele já processou.
 - Casa como a ingestão: tipo no filtro e evento depois da criação da assinatura.
 - No máximo 10 000 eventos por chamada, em ordem de `time`. A resposta é `{recovered, has_more, next_since}`; com `has_more`, o cliente chama de novo com `since = next_since`. Repetir é seguro: o que já está `pending` não conta de novo.
@@ -166,6 +166,7 @@ Sem escopo por tipo de evento (`08`, escolha E4).
 - Migração `00002`: `events.seq` com preenchimento das linhas que já existem, `event_counters`, colunas de falha e desligamento em `subscriptions`, `disabled` no `CHECK` de status.
 - O snapshot `api/openapi/nagare.v1.yaml` e o teste de política de rotas ganham as 4 rotas e o escopo novo.
 - `NAGARE_DISABLE_AFTER` (padrão `120h`) na configuração.
+- **oasdiff:** `disabled` no enum de `status` e os campos `disabled_at` e `disabled_reason` na resposta da assinatura são quebra para o `oasdiff` (o schema tem `additionalProperties: false`). O Nagare ainda não tem versão publicada, então o gate do CI não tem base; `make api-breaking` local compara com o `HEAD` e acusa. A primeira release já sai com eles. Depois dela, um estado novo de assinatura pede `x-extensible-enum` ou `allow-breaking` (`10` seção 6).
 
 ## Como verificar
 
