@@ -75,15 +75,32 @@ O ADR 04 nomeia "a criação de ledger, de app e de webhook" e o upgrade. No Kur
 
 Igual ao piloto: `auth.WithRateLimit` como passo 4 do ADR 02, chave `tid:kura`, `RATELIMIT_BACKEND` `memory` ou `valkey` com falha aberta, política padrão da configuração até o registro do tenant ter `rate`. Vale para as 46 operações; docs e rotas desconhecidas só verificam o token.
 
-### 7. O que sai
+### 7. DPoP e MFA nas rotas de dinheiro (ADR 16)
+
+O ADR 16 ("O que cada produto liga") pede ao produto a origem pública das provas e o anúncio no contrato.
+
+| Opção para o contrato | Contra | Veredito |
+|---|---|---|
+| Manter `bearerAuth` e só descrever o DPoP no texto | O spec diria que `Bearer` serve, e a lib recusa `Bearer` nessas rotas; o SDK gerado mandaria o header errado | Rejeitada |
+| `bearerAuth` e `dpopAuth` juntos no mesmo requisito | Em OpenAPI isso é "os dois ao mesmo tempo", que não existe | Rejeitada |
+| Marca própria (`x-kumi-moves-money`) | É a segunda lista que o ADR 16 (D1) rejeitou | Rejeitada |
+| **Esquema próprio `dpopAuth` (`type: http`, `scheme: DPoP`, registrado pela RFC 9449) nas operações cujo escopo está em `auth.MoneyPermissions`** | A política de rota passa a ler dois esquemas | **Escolhida** |
+
+- **Uma lista só:** o `httpkit.Build` escolhe o esquema por `auth.IsMoneyPermission(op.Scope)`, então a lista continua sendo a da `kumi-auth`. As 7 operações são `createTransaction`, `reverseTransaction`, `createScheduledTransaction`, `cancelScheduledTransaction`, `createHold`, `cancelHold` e `commitHold`.
+- **Política:** `auth.NewRoutePolicyFromOpenAPI(spec, "bearerAuth", "dpopAuth")`. A lib passa a aceitar esquemas extras, de forma variádica (o Nagare não muda), e continua exigindo um escopo só, num esquema só, por operação.
+- **401:** nas 7 operações, o 401 documenta `WWW-Authenticate` com os três desafios que a lib responde: `DPoP error="invalid_token"` (token não vinculado ou enviado como `Bearer`), `DPoP error="invalid_dpop_proof"` (prova ausente, de outro método, URL ou origem, ou repetida) e `DPoP error="insufficient_user_authentication"` (RFC 9470, token de pessoa sem `mfa` no `amr`). O código continua `KUMI-0002`.
+- **Origem:** o router passa `auth.WithProofVerifier(auth.NewProofVerifier(cfg.Auth.ReadProofConfig()))`, então `AUTH_DPOP_ORIGINS` e `AUTH_DPOP_WINDOW` valem. Antes o middleware usava a configuração padrão e as variáveis eram ignoradas. Sem `AUTH_DPOP_ORIGINS` vale o `Host`, o que serve no `local` (o cliente chama o Kura direto). Atrás da borda, o valor é a origem pública, que muda por instalação: fica no chart, não no `config/dev.env`.
+- **Prova repetida em outra réplica:** a idempotência já cobre, como diz o ADR 16 (item 5).
+
+### 8. O que sai
 
 `api/gen` (servidor e cliente Go, `errcodes`, Java), `api/proto`, `api/errors.yaml`, o YAML escrito à mão, o mapa de escopos e a validação manual do `httpkit`, a rota `GET /kura/v1/ping` (os testes esperam o 404 genérico; a saúde é `/healthz` e `/readyz` do admin). No `Dockerfile`, a cópia de `api/gen/go`; no `release.yml`, o prefixo `api/gen/go` e o `setup-buf`. O `go.mod` não tem mais `kura/api/gen/go` nem o `oapi-codegen` direto; o `kin-openapi` fica, só no teste de conformidade. O `kumi-hashira-client` continua (KUM-126).
 
-### 8. Ajustes de lib
+### 9. Ajustes de lib
 
-No `kumi-openapi/apierr`: `KUMI-0003` na `DefaultChain()` (o Nagare já passava a cadeia com ele, então seu snapshot não muda; o do exemplo `service-go` foi regravado), `WithRateLimitHeaders()`, o trace id da requisição nos erros do huma, e o campo obrigatório ausente passa a ser nomeado por ele mesmo (`body.name`), não pelo objeto que o contém (`body`). No `kumi-testkit/authtest`: tokens ligados a DPoP (`SetBoundToken`), porque o ADR 16 exige DPoP nos escopos de dinheiro e os testes do Kura tinham quebrado com isso.
+No `kumi-openapi/apierr`: `KUMI-0003` na `DefaultChain()` (o Nagare já passava a cadeia com ele, então seu snapshot não muda; o do exemplo `service-go` foi regravado), `WithRateLimitHeaders()`, o trace id da requisição nos erros do huma, e o campo obrigatório ausente passa a ser nomeado por ele mesmo (`body.name`), não pelo objeto que o contém (`body`). No `kumi-testkit/authtest`: tokens ligados a DPoP (`SetBoundToken`), porque o ADR 16 exige DPoP nos escopos de dinheiro e os testes do Kura tinham quebrado com isso. Na `kumi-auth`: `NewRoutePolicyFromOpenAPI` aceita esquemas extras (decisão 7).
 
-### 9. Gates
+### 10. Gates
 
 | Gate | Onde |
 |---|---|
@@ -95,15 +112,18 @@ No `kumi-openapi/apierr`: `KUMI-0003` na `DefaultChain()` (o Nagare já passava 
 | Licença: sem licença ou de outro produto não sobe, vencida sobe, `migrate up` recusa vencida | `bootstrap`, `go test -short` |
 | Rate limit: 429 `KUMI-0012` com cabeçalhos, por tenant, depois do escopo | `httpkit` (unitário) e `tests/integration` |
 | Licença vencida: `POST /ledgers` é 403 `KUMI-0017`; lançamento e conta seguem; renovada, volta | `tests/integration` |
+| `dpopAuth` em exatamente as operações de `auth.MoneyPermissions` (7), com `WWW-Authenticate` no 401 | `bootstrap`, `go test -short` |
+| Rota de dinheiro: `Bearer`, token vinculado sem prova e prova de outra origem são 401; token de pessoa sem `mfa` é 401 `insufficient_user_authentication`; com `mfa`, ou de app, passa; a prova assinada para a origem de `AUTH_DPOP_ORIGINS` vale com o `Host` interno | `tests/integration` |
 | Toda rota exercitada nos testes de integração só responde códigos que declara (`apierr.Recorder` em volta de cada router) | `tests/integration` |
 | Conformidade: cada operação responde, em sucesso e em erro, o que o snapshot documenta (status, corpo, cabeçalhos), com o `kin-openapi` | `tests/integration` |
 | Lint (`vacuum`, nota 100) e quebra (`oasdiff`) do snapshot; no CI, `openapi.yml` com `route-prefix: /kura` | local e CI |
 
 ## Equivalência
 
-`oasdiff breaking` do YAML antigo contra o gerado, com o oasdiff fixado no `kumi-apitools`: **29 erros e 1715 avisos**, todos aceitos.
+`oasdiff breaking` do YAML antigo contra o gerado, com o oasdiff fixado no `kumi-apitools`: **36 erros e 1715 avisos**, todos aceitos.
 
 - **29 erros, `additionalProperties` de `true` para `false`** nos corpos e objetos de requisição (16 corpos, 13 objetos aninhados como `legs/items` e `fees/items`). O servidor antigo já recusava campo desconhecido ("is not a known field"); o spec agora diz isso.
+- **7 erros, `api-security-removed`:** as operações de dinheiro trocam `bearerAuth` por `dpopAuth` (decisão 7). O ADR 16 já recusava `Bearer` nelas.
 - **1715 avisos de `allOf`** nas respostas de erro: são o `Problem` do `apierr` (o `allOf` com o enum de códigos da operação) no lugar das respostas compartilhadas escritas à mão. O oasdiff compara ramo a ramo; o corpo é o mesmo.
 
 O `oasdiff changelog` mostra ainda, sem quebra:
@@ -119,7 +139,7 @@ O `oasdiff changelog` mostra ainda, sem quebra:
 2. **Mensagens de validação:** as regras que o schema cobre respondem com a mensagem do huma ("unexpected property", "expected value to be one of …"). Status e códigos (`400 KUMI-0001` com `KUMI-0010` por campo) são os mesmos. O `asset` num lançamento por rota é recusado como campo desconhecido, em `body.asset`, sem a mensagem "comes from the route template"; para `legs` com rota a mensagem continua.
 3. **`KURA-0013`** (valor que não cabe em 64 bits) nomeia o campo com o local.
 4. **Cursor:** os filtros que entram no cursor usam a forma canônica (UUID minúsculo, horário RFC 3339 com nanos). Um cursor emitido antes com um UUID em maiúsculas deixaria de valer; não há cliente em produção.
-5. **Escopos de dinheiro** exigem token DPoP (ADR 16); o `info.description` agora diz isso.
+5. **Escopos de dinheiro** exigem token DPoP e, para pessoa, MFA (ADR 16). As 7 operações trocam `bearerAuth` por `dpopAuth` e documentam o `WWW-Authenticate` do 401. O `oasdiff` marca essa troca como 7 quebras (`api-security-removed`): é o comportamento que o ADR 16 já impôs no fio, agora escrito.
 6. **`GET /kura/v1/ping`** deixa de existir.
 7. **Corpo das leituras da projeção:** mesmo JSON, agora compactado e com `\n` no fim (encoder do huma).
 
@@ -133,7 +153,7 @@ Nada disso quebra cliente que decida pelo `code`, que é o que o contrato promet
 4. **"Exemplos num YAML embutido podem divergir do schema."** O vacuum valida os exemplos contra o schema no snapshot, e `TestEveryDocumentedExampleBelongsToAnOperation` reprova exemplo de operação que não existe.
 5. **"Mudar o campo dos erros quebra cliente."** Não há cliente em produção, o formato do campo não está no schema, e o mesmo foi feito no Nagare.
 6. **"Remover os 409/422 de idempotência do catálogo esconde um comportamento."** O servidor nunca os respondia nessas rotas; o `apierr.Recorder` reprova qualquer rota que responda um código que não declara, então, se um dia responderem, o teste pega.
-7. **"A primeira publicação vai acusar quebra."** O `openapi-publish` compara com a versão publicada e vai ver os 29 `additionalProperties`. A release que publica este contrato pode usar a regra de minor enquanto 0.x, ou `allow-breaking` uma vez; o comportamento no fio não mudou.
+7. **"A primeira publicação vai acusar quebra."** O `openapi-publish` compara com a versão publicada e vai ver os 29 `additionalProperties` e as 7 trocas de esquema de segurança. A release que publica este contrato pode usar a regra de minor enquanto 0.x, ou `allow-breaking` uma vez; o comportamento no fio não mudou.
 
 ## Para depois
 
@@ -141,3 +161,4 @@ Nada disso quebra cliente que decida pelo `code`, que é o que o contrato promet
 - A regra "`at` no futuro" das leituras está no texto do parâmetro, mas não era aplicada nem antes. Fica para um card do lado de leitura.
 - Erros de `limit` e `cursor` vindos de `page.ParseRequest` ainda usam o nome da lib de página, sem o local `query.`.
 - O deploy do Kura passa a precisar do segredo da licença montado (`LICENSE_FILE`), como o Nagare.
+- O chart do Kura precisa definir `AUTH_DPOP_ORIGINS` com a origem pública da borda; sem ela, se a borda reescrever o `Host`, toda prova DPoP é recusada.
