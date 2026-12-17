@@ -199,6 +199,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 - Diferente do `kagi/web`, como o desenho decidiu: TanStack Router (rotas tipadas, `/t/$tenant/...`) e TanStack Query (cache e cursor), react-hook-form com zod.
 - Tipos: `openapi-typescript` gera `web/src/api/<serviço>.d.ts` de `contracts/` e `api/openapi/mado.v1.yaml`; `openapi-fetch` com base `/api/<serviço>` e `/bff`. Os arquivos gerados são commitados, e o CI regenera e falha com diferença ou com erro de compilação.
 - Uma pasta de telas por área e produto (`routes/org`, `routes/ledger`, `routes/events`, `routes/ops`, `routes/install`, `routes/audit`). Textos em `web/src/locales/en/*.json` desde a primeira tela.
+- CSP: `script-src` fica em `'self'` (herdado de `default-src`); `style-src` aceita `'unsafe-inline'`, porque o Sonner e o Radix (por `react-remove-scroll`) injetam `<style>`. Estilo inline não executa código; a regra que importa contra XSS é a de script.
 - Erros `problem+json` traduzidos pelo `code`, com o `trace_id` e botão de copiar.
 - Build em `web/dist`, embutido por `go:embed` em `internal/platform/webui`, com `index.html` para rotas desconhecidas e cache longo para `/assets/*`.
 - Testes de unidade com Vitest e Testing Library.
