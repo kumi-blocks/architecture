@@ -132,6 +132,10 @@ O `check.sh` do repo de docs reprova:
 - código citado em rota e ausente de `x-kumi-errors`;
 - o mesmo código com status ou título diferente entre serviços.
 
+### 4.1. Classe de auditoria da operação (ADR 23)
+
+Uma operação de leitura que devolve dado sensível (titular, saldo, extrato, a própria trilha) leva `x-kumi-audit: sensitive`. A `kumi-auth` lê a marca junto com o escopo, ao montar a `RoutePolicy`, e um valor diferente de `sensitive` reprova o contrato. Sem a marca, a leitura é comum. O produto tem um teste que reprova uma rota com dado de titular sem a marca.
+
 ### 5. Lint: vacuum
 
 Vacuum, com o `config/vacuum.yaml` do `kumi-apitools`, que é compatível com Spectral. Já está fixado com sha256 (v0.43.0) e não precisa de Node. O Spectral e o Redocly CLI pediriam Node no CI de todo serviço.

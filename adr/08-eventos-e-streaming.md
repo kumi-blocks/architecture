@@ -115,6 +115,8 @@ Feito à mão (ver "Nota de processo").
 
 A classe e a visibilidade ficam no catálogo do produto (seção 3). O Nagare só consome tipos `public`. Um evento interno nunca sai por engano.
 
+> **Atualização (ADR 23):** uma quarta classe, **fato de auditoria** (`audit`), para o que muda e não é fato de domínio (tentativas que falharam, ações de administração). Sai pelo mesmo outbox como `<produto>.audit.recorded.v1` no tópico `<produto>.audit.v1`, nunca é `public` e só o Kiroku a lê. Não é um segundo log: é a mesma transação e o mesmo relay.
+
 ### 2. Envelope: CloudEvents 1.0, modo binário no Kafka, estruturado no webhook
 
 **Atributos** (headers `ce_*` no Kafka):
@@ -245,6 +247,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 - **Medição: sim** (`04`, mantido). O Kanri é mais um grupo (`kanri-metering`) nos tópicos de domínio, dedup pelo id do evento em `usage_records`, total de controle no `daily_close`. O produto não sabe que é medido.
 - **Auditoria das mudanças: sim.** Com `actorid` e `actortype` no envelope, um fato de domínio diz o quê, quando, quem e em que trace. Um consumidor de auditoria (grupo próprio, do Kiban no SaaS) grava a trilha imutável. Não há segundo "log de auditoria" escrito pelo produto.
 - **Auditoria de acesso** (leituras, 401, 403, rate limit): **não** sai de eventos. Sai do log estruturado e do trace (`tid`, `sub`, rota, resultado). Publicar evento por leitura custaria o outbox no caminho de leitura.
+  - **Atualização (ADR 23):** continua sem evento de domínio. O registro de acesso marcado `kumi.audit=access` vai do Collector ao tópico `kumi.access.v1` (OTLP em JSON) e o Kiroku o grava na trilha do tenant. Quem decide a marca é o middleware da `kumi-auth`, com a classe da rota e a política do tenant.
 - **Dados pessoais:** eventos de titular (`kura.holder.*`) carregam dado pessoal. Ficam 7 dias no tópico e 30 no Nagare. O apagamento por `tid` (`07`) inclui o `events` do Nagare e o `usage_records` não guarda payload.
 
 ## Ataque ao vencedor
