@@ -35,7 +35,7 @@ A `/v1` inteira migra para huma nesta rodada, e as rotas novas já nascem nela.
 - `ExportSpec()` alimenta a `RoutePolicy` do `kumi-auth` (ver o ataque abaixo), o teste de snapshot e o Swagger UI em `/v1/docs` (`apidocs`, modo `protected` por padrão, `KAGI_API_DOCS`).
 - Snapshot commitado em `kagi/api/openapi/kagi.v1.yaml`, com `TestCommittedSpecIsWhatTheCodeServes` (`-update` para regravar).
 - Catálogo de erros em Go (`kagi/identity/errcodes`, `errs.Define`), no lugar do `errors.yaml` e do errgen. Os códigos `KAGI-0003` a `KAGI-0005` não mudam; `KAGI-0001` e `KAGI-0002` saem do catálogo porque nenhuma rota os respondia, e o número não volta a ser usado.
-- Saem o YAML à mão, o módulo aninhado `kagi/api/gen/go` (o `replace` no `go.mod` também) e o mapa `RoutePermissions`. Os payloads dos eventos `kagi.access.revoked` e `kagi.key.rotated` passam a ser structs Go em `contract`, com o mesmo JSON.
+- Saem o YAML à mão, o módulo aninhado `kagi/api/gen/go` (o `replace` no `go.mod` também) e o mapa `RoutePermissions`. Os payloads dos eventos `kagi.access.revoked.v1` e `kagi.key.rotated.v1` passam a ser structs Go em `contract`, com o mesmo JSON.
 - **Contrato preservado:** caminhos, métodos, escopos, nomes de campo e status das 20 rotas existentes não mudam. O que muda é o detalhe do erro de validação (o huma diz o campo e a regra no `errors[]`, sempre com `KUMI-0001`). O `GET /v1/ping` passa a responder `"service":"kagi"`.
 
 | Opção | Contra |
