@@ -1,4 +1,4 @@
-# 12. Kagi: a `/v1` que faltava e um binário sem o que não usamos
+# 14. Kagi: a `/v1` que faltava e um binário sem o que não usamos
 
 - **Status:** Proposto em 2026-12-17 (KUM-120), para revisão do orquestrador
 - **Data:** 2026-12-17
@@ -34,9 +34,9 @@ A `/v1` inteira migra para huma nesta rodada, e as rotas novas já nascem nela.
 - `kagi/identity/httpapi`: `huma.Register` por operação, com `Security: [{bearerAuth: [<um escopo>]}]`, `x-kumi-surface` e `apierr.Declare` dos erros próprios.
 - `ExportSpec()` alimenta a `RoutePolicy` do `kumi-auth` (ver o ataque abaixo), o teste de snapshot e o Swagger UI em `/v1/docs` (`apidocs`, modo `protected` por padrão, `KAGI_API_DOCS`).
 - Snapshot commitado em `kagi/api/openapi/kagi.v1.yaml`, com `TestCommittedSpecIsWhatTheCodeServes` (`-update` para regravar).
-- Catálogo de erros em Go (`kagi/identity/errcodes`, `errs.Define`), no lugar do `errors.yaml` e do errgen. Os códigos `KAGI-0001` a `KAGI-0005` não mudam.
+- Catálogo de erros em Go (`kagi/identity/errcodes`, `errs.Define`), no lugar do `errors.yaml` e do errgen. Os códigos `KAGI-0003` a `KAGI-0005` não mudam; `KAGI-0001` e `KAGI-0002` saem do catálogo porque nenhuma rota os respondia, e o número não volta a ser usado.
 - Saem o YAML à mão, o módulo aninhado `kagi/api/gen/go` (o `replace` no `go.mod` também) e o mapa `RoutePermissions`. Os payloads dos eventos `kagi.access.revoked` e `kagi.key.rotated` passam a ser structs Go em `contract`, com o mesmo JSON.
-- **Contrato preservado:** caminhos, métodos, escopos, nomes de campo e status das 20 rotas existentes não mudam. O que muda é o detalhe do erro de validação (o huma diz o campo e a regra no `errors[]`, sempre com `KUMI-0001`).
+- **Contrato preservado:** caminhos, métodos, escopos, nomes de campo e status das 20 rotas existentes não mudam. O que muda é o detalhe do erro de validação (o huma diz o campo e a regra no `errors[]`, sempre com `KUMI-0001`). O `GET /v1/ping` passa a responder `"service":"kagi"`.
 
 | Opção | Contra |
 |---|---|
@@ -60,8 +60,8 @@ A `/v1` inteira migra para huma nesta rodada, e as rotas novas já nascem nela.
 | `GET`, `PUT`, `DELETE /v1/messaging/sms` | `kagi:messaging:read` / `kagi:messaging:write` |
 | `POST /v1/messaging/sms/test` (`{to}`) | `kagi:messaging:write` |
 
-- **E-mail:** só SMTP (tipo `Default` do Casdoor): `host`, `port`, `username`, `password` (só escrita, nunca volta), `from_address`, `from_name`, `tls` (`starttls`, `tls` ou `none`).
-- **SMS:** só gateway HTTP (`Custom HTTP SMS`): `endpoint`, `method`, `headers` (valores só escrita), `body_template` com `%s` para o código. Serve um gateway self-hosted. Nenhum SDK de SaaS (Twilio, Aliyun…) fica exposto, mesmo compilado no binário.
+- **E-mail:** só SMTP (tipo `Default` do Casdoor): `host`, `port`, `username`, `password` (só escrita, nunca volta), `from_address`, `from_name`, `tls` (`starttls` ou `tls`). Não há `none`: o `starttls` sobe a conexão quando o servidor oferece, e o Casdoor não tem modo que proíba TLS.
+- **SMS:** só gateway HTTP (`Custom HTTP SMS`): `endpoint`, `method`, `content_type`, `message_template` (com `%s` onde vai o código), `body_template` opcional (com `{phoneNumber}`, `{phoneNumberNoPlus}`, `{code}` e `{content}`), `auth_header_name` e `auth_header_value`. O valor do cabeçalho é só escrita: nunca volta, e o `kumi_secrets.go` o sela no banco como os outros segredos. Um cabeçalho só, porque a coluna `http_headers` do upstream tem 500 caracteres e o valor selado ocupa mais que o claro. Serve um gateway self-hosted. Nenhum SDK de SaaS (Twilio, Aliyun…) fica exposto, mesmo compilado no binário.
 - Um provedor por canal por tenant. Nome no Casdoor `<tid>-msg-email` e `<tid>-msg-sms`, dono `admin`, como os IdPs (`<tid>-idp-<nome>`). O app do console ganha o item com regra `All`, e o `applyApp` preserva os itens `-msg-` quando reescreve os IdPs.
 - O segredo passa pelos processadores do xorm do `06` (`kumi_secrets.go`): fica selado no banco.
 - O `test` manda uma mensagem fixa pelo mesmo caminho das telas (`object.SendEmail` e `object.SendSms`). Responde 204, ou 502 com o erro do servidor (`KAGI-0008`).
@@ -84,10 +84,11 @@ A `/v1` inteira migra para huma nesta rodada, e as rotas novas já nascem nela.
 
 **Escolhido: o fluxo de "esqueci a senha" das telas do Casdoor, ligado por tenant pela `/v1`.**
 
-- `GET`, `PUT /v1/password-recovery` com `{enabled, channel}` (`channel`: `email` ou `sms`), escopos `kagi:policies:read` / `kagi:policies:write`.
-- Ligar exige o provedor do canal: sem ele, 409 `KAGI-0006` (`recovery_without_provider`). Apagar o provedor com a recuperação ligada também responde 409.
+- `GET`, `PUT /v1/password-recovery` com `{enabled}`, escopos `kagi:policies:read` / `kagi:policies:write`.
+- O canal não é escolhido na `/v1`: a tela manda o código por e-mail ou por SMS conforme o que o usuário digitou, pelo provedor do tenant daquele canal.
+- Ligar exige pelo menos um provedor (e-mail ou SMS): sem nenhum, 409 `KAGI-0006` (`recovery_without_provider`). Apagar o último provedor com a recuperação ligada também responde 409.
 - Por baixo: o app do console grava os `SigninItems` explicitamente, com "Forgot password?" visível ou não. É o portão que o próprio `send-verification-code` do upstream confere para `method=forget`.
-- **Achado:** sem `SigninItems` gravados, o Casdoor assume "Forgot password?" visível. Hoje o envio de código de recuperação já passaria se houvesse provedor. Com esta decisão, o provisionamento grava os itens com o item escondido, e a recuperação nasce desligada.
+- **Achado:** sem `SigninItems` gravados, o Casdoor assume "Forgot password?" visível, e o `AddApplication` grava esses itens padrão em todo app novo, inclusive nos apps M2M. Hoje o envio de código de recuperação já passaria se houvesse provedor. Com esta decisão, todo app que o Kagi cria (console e M2M) nasce com o item escondido, a recuperação nasce desligada, e o estado lido pela `/v1` e pelo filtro é o do app do console (`<tid>-console`).
 - O filtro de superfície (`routers/kumi.go`) abre `/forget`, `/forget/*` e `/api/get-email-and-phone`. O `get-email-and-phone` só responde quando a recuperação do tenant (`organization` da query) está ligada; senão, 404. Isso limita a enumeração de usuários aos tenants que ligaram a recuperação.
 - O troco de senha usa o `set-password` com código, já liberado, e passa pela política de senha do tenant (seção 4).
 
@@ -137,7 +138,7 @@ A `/v1` inteira migra para huma nesta rodada, e as rotas novas já nascem nela.
 
 **Escolhido: só o tenant de plataforma, só leitura e pedido de rotação.**
 
-- `GET /v1/keys` (`kagi:keys:read`): as versões do anel do access token, com `kid`, `state` (`signing`, `previous`, `pending`, `retired`), `published_at` e `activated_at`. Lido do `kumi-keys` (`ListVersions`), do cert e da tabela `signing_keys`.
+- `GET /v1/keys` (`kagi:keys:read`): as versões do anel do access token, com `kid`, `status` (`signing`, `previous`, `pending`, `retired`), `published_at` e `activated_at`. Lido do `kumi-keys` (`ListVersions`), do cert e da tabela `signing_keys`.
 - `POST /v1/keys/rotate` (`kagi:keys:write`): pede ao `kumi-keys` uma versão nova **agora** e responde 202 com o `kid` novo. Quem publica e ativa continua sendo o worker de rotação, com o atraso de ativação (`06`): pular o atraso derrubaria quem ainda não tem a chave no cache do JWKS. Com o provedor local, que não gira anel, responde 409 `KAGI-0007` (`key_provider_cannot_rotate`).
 - As chaves são da instalação, não do tenant. Por isso só o tenant de plataforma: um token de outro tenant, mesmo com o escopo, recebe 403 `KUMI-0004`. Os dois escopos entram no perfil `platform-operator`.
 - Auditoria: `signing_key.rotation_requested`.
@@ -192,7 +193,7 @@ No catálogo do Kagi: `kagi:messaging:read|write`, `kagi:branding:read|write`, `
 | `tenant-admin` | `messaging`, `branding` e `policies` (leitura e escrita) |
 | `platform-operator` | `keys` (leitura e escrita) |
 
-O `ReconcileProfiles` da subida já recalcula os usuários com perfil.
+O `ReconcileProfiles` da subida já recalcula os usuários com perfil. Os apps M2M guardam escopos, não perfil: um app de admin criado antes desta versão não ganha os escopos novos sozinho, e o operador os acrescenta com `PUT /v1/apps/{app_id}/scopes`. Como ainda não há cliente em produção, não há migração.
 
 ### Isolamento por tenant
 
