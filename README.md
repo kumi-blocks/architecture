@@ -22,6 +22,7 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [15](adr/15-kumi-events-implementacao-do-08.md) | Implementação do 08 na `kumi-events` |
 | [16](adr/16-seguranca-do-token-rotacao-audiencia-dpop-mfa.md) | Rotação, audiência por recurso, DPoP e MFA nos escopos de dinheiro |
 | [20](adr/20-kura-api-gerada-rate-limit-licenca.md) | Kura: API gerada do código, rate limit e licença |
+| [21](adr/21-fim-do-hashira-tenants-pelo-kanri-e-rls-nos-produtos.md) | Fim do Hashira: tenants pelo Kanri e RLS nos produtos |
 | [22](adr/22-chave-da-licenca-e-pacote-do-byoc.md) | Chave de assinatura da licença e pacote do BYOC |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
