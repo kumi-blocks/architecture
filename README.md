@@ -20,5 +20,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [13](adr/13-kanri-e-registro-de-tenants.md) | Kanri e o registro de tenants nos produtos |
 | [14](adr/14-kagi-v1-completa-e-binario-enxuto.md) | Kagi: `/v1` completa e binário enxuto |
 | [15](adr/15-kumi-events-implementacao-do-08.md) | Implementação do 08 na `kumi-events` |
+| [16](adr/16-seguranca-do-token-rotacao-audiencia-dpop-mfa.md) | Rotação, audiência por recurso, DPoP e MFA nos escopos de dinheiro |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
