@@ -131,11 +131,11 @@ O `03` decidiu DPoP nos escopos de dinheiro, nas duas pontas, e a `aud` restrita
 
 O e2e do Kagi (`kagi/e2e`, tag `integration`, Postgres, Redpanda e Mailpit por Testcontainers, o binário do fork como subprocesso) passa a cobrir:
 
-1. **Login e MFA pelas rotas que as telas chamam:** o usuário entra com senha e não recebe código sem o segundo fator (`RequiredMfa`); cadastra o TOTP (`/api/mfa/setup/*`); entra de novo, recebe `NextMfa`, manda o código TOTP e recebe o código de autorização.
+1. **Login e MFA pelas rotas que as telas chamam:** o usuário entra com senha e não recebe código sem o segundo fator (`RequiredMfa`); cadastra o TOTP (`/api/mfa/setup/*`); entra de novo e recebe `NextMfa`; um código TOTP errado não dá código de autorização; o código certo dá.
 2. **Token de usuário:** troca do código com PKCE, prova DPoP e `resource=urn:kumi:kura`: o token tem `aud` `["kura"]`, `amr` com `mfa`, `cnf.jkt` e a permissão de dinheiro.
 3. **Produto:** a `kumi-auth` monta uma rota de dinheiro e aceita esse token com a prova certa; recusa o mesmo token sem prova, com `Bearer`, com a prova repetida e com a prova de outra URL.
 4. **M2M:** pedido de `kura:transactions:write` sem DPoP recebe `invalid_request`; com DPoP sai vinculado. Recurso desconhecido recebe `invalid_target`, e o recurso restringe a `aud` e os escopos.
-5. **Rotação:** o operador adiciona uma versão nova nos dois anéis do provedor local; o access token e o id token emitidos antes continuam válidos depois da troca, e os novos saem com o `kid` novo.
+5. **Rotação:** o operador adiciona uma versão nova nos dois anéis do provedor local; o access token e o id token emitidos antes continuam válidos depois da troca, e os novos saem com o `kid` novo. Uma terceira versão adicionada logo depois não assina antes de a primeira se aposentar, e o refresh (com DPoP) mantém o `amr` e sai com o id token da chave nova.
 
 Os testes de unidade cobrem o resto: a regra do `kumi/` (recurso, MFA, dinheiro sem `cnf`), a escolha da versão do id token, a espera da aposentadoria no worker, e na `kumi-auth` cada recusa da prova e a conformance.
 
@@ -161,6 +161,8 @@ A ligação nos produtos fica para depois do KUM-53/119, que mexe na mesma monta
   - `controllers/auth.go`: o segundo fator marcado na verificação e o `amr` passado ao código.
 - A `kumi-auth` ganha `VerifyRequest`, a prova DPoP com cache de replay, `MoneyPermissions` e o `amr` (o mesmo código do KUM-119).
 - Um cliente que hoje pede `kura:transactions:write` sem DPoP passa a receber erro. Não há cliente em produção.
+- Os testes do Kura que chamam `transactions:write` com token portador quebram ao subir a `kumi-auth`: passam a usar token com `cnf` e prova DPoP.
+- O login por WebAuthn (passkey) sai com `amr` sem `mfa` e, portanto, sem os escopos de dinheiro; só o TOTP e o código de recuperação marcam o segundo fator nesta rodada.
 
 ## Pendências
 
@@ -171,3 +173,6 @@ A ligação nos produtos fica para depois do KUM-53/119, que mexe na mesma monta
 5. Exigir MFA recente (`auth_time`) para dinheiro, além de MFA na sessão de até 8 h.
 6. Ligação nos produtos (seção acima) e no SDK.
 7. Teste das telas no navegador, que depende do BFF do console.
+8. `authtest` do `kumi-testkit` sem suporte a `cnf`, para os testes dos produtos gerarem token vinculado.
+9. Contar o WebAuthn como segundo fator (`hwk`/`mfa`), se o console passar a oferecê-lo.
+10. Conferir se as rotas `/api/mfa/setup/*` do upstream checam que `owner`/`name` são do usuário da sessão (não investigado nesta rodada).
