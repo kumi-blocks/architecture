@@ -1,6 +1,6 @@
 # 34: Login no console pelo SSO do tenant (fase C da ADR 30)
 
-- **Status:** Proposto
+- **Status:** Aceito em 2026-12-18, com as respostas no fim
 - **Data:** 2026-12-18
 - **Base:** ADRs 03 (D10), 16 (D4), 24 (seção 7), 26, 27, 29, 30 (ponto 1, ponto 4, fase C e respostas), 31 (respostas: só OIDC, Google e Microsoft; regras do código checadas no authorize; `dpop_jkt` no authorize; só `authorization_code` com PKCE, `refresh_token` e `client_credentials`) e 32 (ponto 5, a mudança da MFA por tenant e `kumi_mfa`, a lista de IPs, o ajuste "SSO pelos tipos de provedor do Kagi"); o estudo da plataforma da Lerian (pasta 07: Login único, Configurar o SSO no Console, Requisitos de deploy do SSO); o código do branch `kum-129-mado` (`kagi`, `mado`) e o trabalho em andamento da fase B (`kagi-phase-b`).
 - **Ajusta:** `30` fase C (o callback do IdP é o do console; o fluxo de SSO entra no mesmo `sign_in_flows`); `32` ajuste "SSO pelos tipos de provedor" (a URL de retorno mostrada ao admin passa a ser a do console; o ID do diretório da Microsoft fica obrigatório); `29` ponto A (credencial inicial `sso`).
