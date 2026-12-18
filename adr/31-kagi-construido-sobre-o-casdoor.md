@@ -164,6 +164,8 @@ Cada passo entrega sozinho, deixa o Mado e os e2e verdes e não depende do segui
 | 6 | Escrita atômica do usuário com a auditoria e o outbox (mesma transação no mesmo banco) | M | Card, depois do 1 |
 | 7 | Migrações goose para o schema `casdoor`, baseline e fim do `Sync2` fora de teste | M | Card, depois do 5 |
 
+**Estado do passo 4 (2026-12-18, KUM-129, branch `kum-129-phase-b`):** feito junto com a fase B da `30`. Saíram `web` e `web-old` (790 arquivos, cerca de 204 mil linhas) com os passos de build no Makefile, Dockerfile, CI, arquivo de release e docs; as `/api/*` das páginas, os controllers delas, o filtro de arquivos estáticos, tema e branding das páginas, o limitador em memória por IP (`CheckCredentialStuffing`) e o código do motor que ficou sem chamador (cerca de 11 mil linhas de Go). Ficaram, de propósito, o pacote `idp` (SSO da fase C) e o `upgrade` (o passo 5 decide).
+
 **Passo 0 em detalhe (o que fazer no KUM-129):**
 
 1. Descartar a mudança não commitada de `object/kumi_console_signin.go`.
