@@ -208,3 +208,11 @@ Cada passo entrega sozinho, deixa o Mado e os e2e verdes e não depende do segui
 - **Upstream:** o Kagi para de acompanhar o Casdoor. Acompanhamos só os avisos de segurança, e cada correção é portada à mão, com teste. Substitui a regra de "patches de poucas linhas" da ADR 06.
 - **Provedores federados:** ficam o OIDC genérico e as configurações prontas de Google e Microsoft Entra. Saem SAML, CAS, LDAP e os provedores sociais.
 - **Um banco:** sim. Um banco `kagi`, com os schemas `casdoor` e `kumi`; os bancos locais são recriados.
+
+## Respostas da segunda onda (2026-12-18)
+
+- **Token do authorization code:** as regras da Kumi são checadas no authorize, antes de o código sair; nenhum token recusado chega a ser gravado, como no refresh.
+- **DCR, CIMD e ID-JAG:** saem os três. Antes, os helpers de `private_key_jwt` que o cliente do console usa vão para um lugar próprio.
+- **Rótulos dos escopos:** `label{en,pt}` dos contratos dos produtos sai em `GET /v1/scopes` e o console usa no editor de perfis.
+- **Claim `name` da aplicação:** fica em `Application.TokenAttributes`, o recurso do próprio Casdoor para claims extras, usado como ele foi feito.
+- **CI do Kagi:** passa a rodar em Postgres e com `make contracts-check`, nesta mesma issue.
