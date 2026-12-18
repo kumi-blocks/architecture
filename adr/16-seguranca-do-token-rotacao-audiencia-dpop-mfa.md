@@ -123,7 +123,7 @@ O `03` decidiu DPoP nos escopos de dinheiro, nas duas pontas, e a `aud` restrita
 | O mesmo cert com dois espaços do access token | O Casdoor tem um cert por aplicação, e o id token não passa pelo cert desde o `06`; seria mais um objeto e mais estado |
 | Assinar com a mais nova na hora (como hoje) | O BFF com JWKS em cache recusa o id token até buscar de novo |
 
-**Produto:** nada novo. O `kid` desconhecido já dispara uma busca (no máximo uma a cada 30 s) e `kagi.key.rotated` faz `Refresh`, que só troca o cache quando a busca termina.
+**Produto:** nada novo. O `kid` desconhecido já dispara uma busca (no máximo uma a cada 30 s) e `kagi.key.rotated.v1` faz `Refresh`, que só troca o cache quando a busca termina.
 
 **Atacando:** "10 min de espera atrasa a rotação de emergência". A rotação de emergência (tirar o `kid` comprometido do JWKS na hora, `03` D7) é outro caminho, que derruba de propósito os tokens daquela chave, e continua pendente (`14`, pendência 1). A rotação normal não tem pressa.
 

@@ -32,7 +32,7 @@ Já decidido nos ADRs aceitos: borda só de transporte (`01`); validação únic
 
 **Tópicos:**
 - Kura: `kura.transaction.v1`, `kura.hold.v1`, `kura.scheduled_transaction.v1`, `kura.daily_close.v1`, `kura.{ledger,asset,account,balance_key,route,holder,fee_package}.v1`. Tipos `kura.<agregado>.<verbo>.v1`.
-- Kagi: `kagi.access.v1` (`kagi.access.revoked`) e `kagi.key.v1` (`kagi.key.rotated`), **sem** `.v1` no tipo e com `aggregate_version` = `UnixMilli`.
+- Kagi: `kagi.access.v1` (`kagi.access.revoked.v1`) e `kagi.key.v1` (`kagi.key.rotated.v1`), com `aggregate_version` = `UnixMilli`. Até o ADR 25 os dois tipos saíam sem `.v1` e o relay os recusava.
 - Dev: 3 partições, replicação 1, 7 dias, `delete`. A lista de tópicos está escrita à mão em quatro lugares (script do compose, `values.yaml` do chart, provisionador, projetor). Com `auto_create_topics_enabled: false`, os `.dlq` precisam ser criados à mão.
 - A retenção de 7 dias contradiz o `Reproject` do Kura, que exige o log completo.
 
@@ -114,6 +114,8 @@ Feito à mão (ver "Nota de processo").
 | **Comando e resposta** | `hashira.provisioning.requested.v1` e a resposta | o bloco destinatário | Nunca |
 
 A classe e a visibilidade ficam no catálogo do produto (seção 3). O Nagare só consome tipos `public`. Um evento interno nunca sai por engano.
+
+> **Atualização (ADR 23):** uma quarta classe, **fato de auditoria** (`audit`), para o que muda e não é fato de domínio (tentativas que falharam, ações de administração). Sai pelo mesmo outbox como `<produto>.audit.recorded.v1` no tópico `<produto>.audit.v1`, nunca é `public` e só o Kiroku a lê. Não é um segundo log: é a mesma transação e o mesmo relay.
 
 ### 2. Envelope: CloudEvents 1.0, modo binário no Kafka, estruturado no webhook
 
@@ -229,6 +231,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 - **Tenant:** nos eventos, só o `ce_tenantid`, escrito pelo relay a partir do `tid` da linha do outbox, que o RLS já amarrou ao token (`07`). Nunca no corpo nem no tópico. Evento sem `ce_tenantid` válido vai à DLQ (quarentena).
 - **Nagare:** o tenant da API vem só do `tid` do token; a ingestão grava com o `ce_tenantid`; o RLS impede ler evento de outro tenant. Recurso de outro tenant responde `404` igual ao inexistente.
 - **Assinar exige o módulo:** só se assina um tipo cujo produto o tenant contratou (registro do tenant, `02`). Um tenant que perde o módulo para de receber na ingestão.
+  - **Atualização (ADR 25):** a assinatura de um produto que sai do contrato fica como está e só deixa de receber; filtro só de produto sem contrato responde `403 KUMI-0003`.
 - **Escopos do cliente:**
 
 | Escopo | Permite |
@@ -245,6 +248,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 - **Medição: sim** (`04`, mantido). O Kanri é mais um grupo (`kanri-metering`) nos tópicos de domínio, dedup pelo id do evento em `usage_records`, total de controle no `daily_close`. O produto não sabe que é medido.
 - **Auditoria das mudanças: sim.** Com `actorid` e `actortype` no envelope, um fato de domínio diz o quê, quando, quem e em que trace. Um consumidor de auditoria (grupo próprio, do Kiban no SaaS) grava a trilha imutável. Não há segundo "log de auditoria" escrito pelo produto.
 - **Auditoria de acesso** (leituras, 401, 403, rate limit): **não** sai de eventos. Sai do log estruturado e do trace (`tid`, `sub`, rota, resultado). Publicar evento por leitura custaria o outbox no caminho de leitura.
+  - **Atualização (ADR 23):** continua sem evento de domínio. O registro de acesso marcado `kumi.audit=access` vai do Collector ao tópico `kumi.access.v1` (OTLP em JSON) e o Kiroku o grava na trilha do tenant. Quem decide a marca é o middleware da `kumi-auth`, com a classe da rota e a política do tenant.
 - **Dados pessoais:** eventos de titular (`kura.holder.*`) carregam dado pessoal. Ficam 7 dias no tópico e 30 no Nagare. O apagamento por `tid` (`07`) inclui o `events` do Nagare e o `usage_records` não guarda payload.
 
 ## Ataque ao vencedor

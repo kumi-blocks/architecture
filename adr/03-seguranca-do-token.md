@@ -12,7 +12,7 @@ A proposta em discussão decide tudo na emissão: o Casdoor (com o pacote `kumi/
 O que o código mostra hoje:
 
 - `kumi-auth` aceita `ES256` e `EdDSA`, exige `kid` presente no JWKS e uma assinatura só, recusa `none`/`HS*`/`RS*`. Folga de relógio padrão de 30 s, máximo 5 min. **Não confere `typ`** e **não conhece `cnf`** (nem DPoP nem mTLS).
-- No `main` das libs o verificador ainda exige `kid = <tid>-v<n>`. O worktree do KUM-115 troca por `kid` opaco (ADR-0031: uma chave só assina todos os tenants) e traz o pacote `revocation` (`kagi.access.revoked`, lookback de 20 min, registro em memória).
+- No `main` das libs o verificador ainda exige `kid = <tid>-v<n>`. O worktree do KUM-115 troca por `kid` opaco (ADR-0031: uma chave só assina todos os tenants) e traz o pacote `revocation` (`kagi.access.revoked.v1`, lookback de 20 min, registro em memória).
 - O watcher de revogação **não segura a prontidão** do processo: uma réplica nova atende antes de terminar de ler o lookback.
 - O Casdoor do fork emite `jti`, suporta DPoP (RFC 9449, `cnf.jkt`, `token_dpop.go`) e **não** suporta mTLS (RFC 8705). Ele também tem grants que a Kumi não usa: `token-exchange` (RFC 8693), `jwt-bearer`, `device_code`, `refresh_token` e registro dinâmico de cliente (DCR).
 - O `kumi/claims.go` confere só o **formato** do `tid`, não se ele é a organização dona da aplicação. Pedido sem escopo recebe todos os escopos do sujeito.
@@ -23,7 +23,7 @@ O que o código mostra hoje:
 Um token auto-contido é uma **decisão em cache**. A pergunta certa não é "dá para burlar", e sim "por quanto tempo uma decisão velha ou errada continua valendo, e quem a corrige". A resposta deste ADR:
 
 1. **Para app e usuário, a garantia é o tempo de vida do token, não o evento.** O emissor recusa emitir para app ou usuário desativado e para escopo fora do plano. Então, mesmo sem nenhum evento, uma decisão velha vale no máximo `TTL + folga` (5 min + 30 s). O estado do tenant (suspensão e módulo) não fica no token: o produto o confere em cada requisição, no registro em memória do `02`.
-2. **O evento é a otimização.** `kagi.access.revoked` derruba a janela para segundos no caso normal.
+2. **O evento é a otimização.** `kagi.access.revoked.v1` derruba a janela para segundos no caso normal.
 3. **O que o token prova é só autenticação e autorização grossa** (quem, qual tenant, quais operações). Cota, saldo, limites de valor e regras de negócio nunca vão no token: são verificados onde o dado mora.
 
 Com isso, o modelo é seguro desde que três coisas sejam verdade: o emissor nunca emite errado (tratado como o ponto mais crítico), a chave de assinatura nunca sai do cofre, e um token roubado não é reaproveitável (DPoP).
@@ -44,7 +44,7 @@ Consequência: o emissor passa a ser um serviço de **alta disponibilidade**. Co
 
 ### D2. Revogação: lista em memória por evento, com prazo garantido pelo TTL
 
-Escolhido: **lista de "não antes de" em memória, alimentada por `kagi.access.revoked`**, como no pacote `revocation` do KUM-115, com quatro ajustes:
+Escolhido: **lista de "não antes de" em memória, alimentada por `kagi.access.revoked.v1`**, como no pacote `revocation` do KUM-115, com quatro ajustes:
 
 1. **Chaves da lista:** `(tid)`, `(tid, sub)` e `(tid, client_id)`, cada uma com um `not_before`. O token é recusado se `iat < not_before`. O tamanho é limitado: uma entrada expira depois de `TTL + folga`, então a lista tem só as revogações dos últimos minutos.
 2. **Prontidão:** a réplica só fica pronta depois de ler o tópico desde `agora − lookback` até o fim. Hoje ela atende antes. Lookback de 20 min fica (é maior que `TTL + folga` com margem).
@@ -120,7 +120,7 @@ O emissor é o único dono da decisão. Um bug nele é a falha mais grave do mod
 
 - **Uma chave só para todos os tenants (ADR-0031) é aceita, com condição:** em SaaS a chave fica num provedor **não exportável** (Vault Transit com `exportable=false`, KMS de nuvem). O adaptador `local` (arquivo PEM) só vale para dev e testes. O motivo: chave por tenant só limita o estrago se a chave privada for copiada. Com a chave não exportável, a ameaça real é alguém controlar o Kagi ou o Casdoor e pedir assinaturas, e aí ele assina para qualquer tenant com qualquer chave. No BYOC o emissor é do cliente e single-tenant, então o raio é o próprio cliente.
 - **Rotação normal:** pré-publicação (ADR-0031 item 4), troca depois de `KAGI_KEYS_ACTIVATION_DELAY`, versão antiga publicada por mais de `TTL + folga`.
-- **Rotação de emergência (novo):** gira a chave, **tira o `kid` comprometido do JWKS na hora** e publica `kagi.key.rotated`. O produto busca o JWKS de novo e troca o cache só quando a busca termina (`Refresh`, não `Invalidate`), para não responder 503 se o emissor estiver lento. Todo token com o `kid` antigo cai: todos os clientes pedem token novo. Precisa de runbook e de um teste de ponta a ponta manual.
+- **Rotação de emergência (novo):** gira a chave, **tira o `kid` comprometido do JWKS na hora** e publica `kagi.key.rotated.v1`. O produto busca o JWKS de novo e troca o cache só quando a busca termina (`Refresh`, não `Invalidate`), para não responder 503 se o emissor estiver lento. Todo token com o `kid` antigo cai: todos os clientes pedem token novo. Precisa de runbook e de um teste de ponta a ponta manual.
 - **JWKS:** buscado só por HTTPS, no endereço interno do Casdoor, com a CA da plataforma. Um JWKS envenenado (DNS interno, proxy) é a outra forma de "chave vazada".
 
 ### D8. Produto errado e tenant errado
