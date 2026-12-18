@@ -483,3 +483,15 @@ Total sem os cards: cerca de 6 a 8 semanas, com a fase 3 já contada na ADR 26.
 - **Lista de IPs:** aplicada no Kagi (login, refresh, `client_credentials`) e no BFF. Aplicar em cada produto vira card.
 - **Marca:** sai das páginas de login, porque o login é um só e não conhece o tenant antes do email. A marca do cliente (logo e nome) aparece dentro do console, depois de entrar. A tela de login continua sendo da Kumi.
 - **Fuso horário:** cada tenant tem o seu, em Sistema, com padrão America/Sao_Paulo. As telas mostram as datas nesse fuso.
+
+### Mudança de 2026-12-18: o segundo fator passa a ser escolha do tenant
+
+O dono do produto mudou a resposta sobre a MFA. Ela deixa de ser sempre obrigatória: o `tenant-admin` pode desligá-la para as pessoas do tenant. Com ela desligada, o segundo fator não é pedido no login nem no step-up das operações, inclusive as de dinheiro.
+
+- **Padrão:** ligada. Cada tenant novo nasce com a MFA obrigatória; desligar é uma escolha explícita na página Segurança do Access Manager.
+- **Quem pode mudar:** só quem tem `kagi:policies:write`. Desligar exige o segundo fator de quem desliga, enquanto ele ainda vale, e a mudança vai para a trilha. A página avisa o que se perde.
+- **Pessoa que já tem autenticador:** com a política desligada, o login não pede o código. O cadastro continua disponível para quem quiser usar, e religar a política volta a exigir de todos.
+- **Tenant da plataforma:** a MFA não pode ser desligada. Os operadores administram todos os clientes.
+- **Nos produtos (ajusta a ADR 16 D4):** hoje a `kumi-auth` recusa permissões de dinheiro a um token de pessoa sem `mfa` no `amr`. O produto não pode confiar na simples ausência do `amr`. Por isso o Kagi passa a pôr no token de pessoa uma claim assinada com a política do tenant (`kumi_mfa: optional`), e a `kumi-auth` aceita dinheiro sem `mfa` só quando essa claim diz `optional`. O DPoP continua obrigatório para dinheiro em qualquer caso.
+- **No console:** o BFF não pede step-up quando a política está desligada. O `MADO-0001` só acontece com a política ligada.
+- **O que se perde:** com a MFA desligada, quem descobre a senha de uma pessoa move dinheiro em nome dela. A decisão é do cliente, e a trilha registra quem desligou e quando.
