@@ -1,6 +1,6 @@
 # 28: Como a pessoa chega ao login do seu tenant
 
-- **Status:** Aceito em 2026-12-18 (KUM-129), com as respostas no fim
+- **Status:** Substituída pela ADR 30 em 2026-12-18. Só a mensagem única de login, feita na fase 1, continua valendo.
 - **Data:** 2026-12-18
 - **Base:** ADRs 19 e 24 (seções 6 e 13.5); achados do uso local do console (ADR 24, seção 13).
 - **Ajusta:** `24` seções 6 e 13.5.

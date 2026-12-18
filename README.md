@@ -29,7 +29,8 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [25](adr/25-correcoes-do-kiroku-revogacao-ator-de-app-produto-contratado.md) | Correções achadas no Kiroku: revogação, ator de app, produto contratado e rota |
 | [26](adr/26-profiles-do-tenant-e-profiles-da-plataforma.md) | Profiles do tenant no Kagi e profiles só da plataforma |
 | [27](adr/27-quem-e-a-pessoa-no-token-e-na-trilha.md) | Quem é a pessoa, no token e na trilha de auditoria |
-| [28](adr/28-como-a-pessoa-chega-ao-login-do-tenant.md) | Como a pessoa chega ao login do seu tenant |
+| [28](adr/28-como-a-pessoa-chega-ao-login-do-tenant.md) | Como a pessoa chega ao login do seu tenant (substituída pela 30) |
 | [29](adr/29-onboarding-das-pessoas-de-um-cliente.md) | Onboarding das pessoas de um cliente |
+| [30](adr/30-login-no-console-pela-api-do-kagi.md) | Login no console pela API do Kagi |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
