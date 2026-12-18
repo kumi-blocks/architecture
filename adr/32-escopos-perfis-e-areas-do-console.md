@@ -499,3 +499,10 @@ O dono do produto mudou a resposta sobre a MFA. Ela deixa de ser sempre obrigat�
 ### Ajuste de 2026-12-18: renomes sem apelido
 
 A Kumi não tem cliente em produção. Por isso `kura:balances:write` vira `kura:limits:write` direto, em todo lugar, sem apelido, sem reconciliação e sem `renamed_from` no bloco `x-kumi-scopes`. Um renome depois do primeiro cliente volta a precisar de apelido, decidido no ADR daquele renome.
+
+### Nota da implementação no Kagi (2026-12-18): o que vem do Casdoor
+
+- **Profiles do tenant:** são `Role` do Casdoor, com a organização do tenant como dono. O `Role` ganhou as colunas `scopes`, `updated_time` e `recompute_pending`. Quem tem o profile continua na lista de profiles da pessoa, como os de sistema, que não são `Role`. `Role.users` e `Permission` ficam sem uso: a `Permission` do Casdoor é recurso e ação do casbin, não o catálogo de escopos, e o token já lê `kumi_scopes`.
+- **Segundo fator do tenant:** é a regra do `MfaItems` da organização (`Required` ou `Optional`). O Kagi só volta a pôr `Required` no tenant da plataforma.
+- **Lista de IPs:** é uma coluna nova da organização, `ip_allowlist`. O `IpWhitelist` do Casdoor é uma lista só, de 200 caracteres, sem rótulo e sem as chaves `console` e `api`, e só vale nas páginas hospedadas.
+- **Fuso horário:** coluna `time_zone` da organização. Sem valor, vale America/Sao_Paulo.
