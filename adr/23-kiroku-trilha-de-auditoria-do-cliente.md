@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: auditoria geral (proposta de arquitetura)" e a tabela de decisões dele. ADRs 02, 04, 07, 08, 10, 13, 15, 16, 21 e 22.
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
+- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
 
 ## Contexto
@@ -21,7 +22,7 @@ O que o desenho já decidiu e este ADR só registra:
 | Leituras com sucesso | decididas no produto: classe da rota (`x-kumi-audit: sensitive`) × política do tenant (`sensitive`, `all`, `none`) vinda de `kiroku.settings.v1`; padrão `sensitive` |
 | Cadeia | por tenant e por tipo (mudança e acesso), `tenant_seq`, `prev_hash`, `record_hash` |
 | Conteúdo | antes e depois dos campos não pessoais, só o nome dos campos pessoais que mudaram, SHA-256 do payload |
-| Operador da Kumi | na trilha do tenant, com nome, papel, identificador, motivo e MFA; nunca e-mail nem telefone |
+| Operador da Kumi | na trilha do tenant, com papel, identificador, motivo e MFA no registro assinado; o nome só no label apagável (ADR 27); nunca e-mail nem telefone |
 | Retenção | mudanças e negações: 13 meses no Postgres e 5 anos em arquivo; leituras com sucesso: 90 dias, sem arquivo; configurável por tenant |
 | Comercial | incluído com qualquer produto; no SaaS sempre ligado; no BYOC opcional |
 | Trilha na infra do cliente (SaaS) | `kiroku.entry.v1` pelo Nagare, ou pull da API |
@@ -39,7 +40,7 @@ O que o desenho não cobriu e precisou de decisão está nas seções abaixo, ca
 
 ### 2. A classe `audit` e o fato `<produto>.audit.recorded.v1`
 
-`kumi-events` ganha `catalog.ClassAudit` e o pacote `auditfact`, com o contrato único do fato de auditoria: `id`, `action`, `target_type`, `target_id`, `result`, `error_code`, `actor_label`, `client_ip`, `channel`, `reason`, `version`, `details`, `operator` (`id`, `name`, `role`, `reason`, `mfa`, `approved_by`) e `occurred_at`. O ator vai nos headers `ce_actorid` e `ce_actortype`, como em qualquer fato.
+`kumi-events` ganha `catalog.ClassAudit` e o pacote `auditfact`, com o contrato único do fato de auditoria: `id`, `action`, `target_type`, `target_id`, `result`, `error_code`, `actor_label`, `client_ip`, `channel`, `reason`, `version`, `details`, `operator` (`id`, `role`, `reason`, `mfa`, `approved_by`; `name` só em produtores antigos, ADR 27) e `occurred_at`. O ator vai nos headers `ce_actorid` e `ce_actortype`, como em qualquer fato.
 
 | Opção | Contra | Veredito |
 |---|---|---|
@@ -53,7 +54,7 @@ Quem publica: o Kagi (as ações do `audit_log`, inclusive as que falharam, na t
 
 `kumi-auth` ganha `ReadEventActor(ctx)` e `BuildEventActor(ctx, sistema)`: o ator vem dos claims verificados (`app` quando `sub` é vazio ou igual ao `client_id`, senão `user`) — o token de app do Kagi tem `sub = client_id` (ADR 25) e, sem claims, é o sistema (`system`, com o nome do job). O Kura troca `BuildTraceHeaders(ctx)` por `BuildHeaders(ctx, BuildEventActor(ctx, "kura"))` em todo ponto que grava no outbox; holds vencidos, agendamentos e fechamento saem com ator `system`.
 
-`Claims` ganha `Name` (claim `name`) e `TokenID` (`jti`). O `Name` é o que o Kanri mostra como nome do operador.
+`Claims` ganha `Name` (claim `name`) e `TokenID` (`jti`). O `Name` é o nome de exibição do ator: `ReadActorLabel(ctx)` o devolve, e o produtor o põe em `actor_label` do fato de auditoria, nunca em header nem em fato de domínio (ADR 27).
 
 ### 4. O caminho do acesso
 
@@ -109,7 +110,8 @@ Schema `<base>_kiroku` (`DATABASE_SCHEMA`, padrão `kiroku`), um para todos os t
 | Partição por tenant e mês | partições × tenants, o que o `07` e o `08` recusaram | Rejeitada |
 | Prazo único por instalação | contraria a decisão "configurável por tenant" | Rejeitada |
 
-- **E-mail do ator.** O desenho guarda o `actor_label` fora do hash para poder apagá-lo. Com a tabela só de acréscimo, ele não fica na linha da entrada: vai para `actor_labels (tenant_id, actor_id, label)`, mutável, juntado na leitura. Apagar um titular ou operador é apagar a linha; a entrada e a cadeia não mudam.
+- **Label do ator.** O desenho guarda o `actor_label` fora do hash para poder apagá-lo. Com a tabela só de acréscimo, ele não fica na linha da entrada: vai para `actor_labels (tenant_id, actor_id, label)`, mutável, juntado na leitura. Apagar um titular ou operador é apagar a linha; a entrada e a cadeia não mudam.
+- **O que é o label (ADR 27).** O nome de exibição do ator, nunca o e-mail: de uma pessoa, o claim `name`; de um app, o nome do app. Fontes, em ordem de precedência: (1) a projeção de diretório do IdP (`<produto>.actor.labeled.v1`, fase 3), que sempre vence; (2) o `actor_label` do fato de auditoria, preenchido pelo produtor a partir do token; (3) num fato de produtor antigo, o `operator.name`. O Kiroku tira `name` do bloco `operator` antes do hash e o usa como label; `id`, `role`, `reason`, `mfa` e `approved_by` seguem no hash.
 
 ### 7. A cadeia
 
@@ -172,7 +174,7 @@ Tipo `kiroku.entry.recorded.v1`, fato de domínio **público**, no tópico `kiro
 
 ### 13. Destino do `audit_log` do Kagi e do Kanri
 
-- **Kanri:** passos 1 e 3 juntos. Nada lê o `audit_log` do Kanri (não há rota), então a tabela sai na mesma mudança em que o fato passa a ser publicado. Cada ação de operador sobre um tenant vira um fato `kanri.audit.recorded.v1` com `tenant_id` do tenant alvo e o bloco `operator` (nome do claim `name`, papel `kumi_operator`, `sub`, motivo, MFA e, no encerramento, quem aprovou). Ação sem tenant alvo (planos) vai para a trilha do tenant de plataforma.
+- **Kanri:** passos 1 e 3 juntos. Nada lê o `audit_log` do Kanri (não há rota), então a tabela sai na mesma mudança em que o fato passa a ser publicado. Cada ação de operador sobre um tenant vira um fato `kanri.audit.recorded.v1` com `tenant_id` do tenant alvo e o bloco `operator` (papel `kumi_operator`, `sub`, motivo, MFA e, no encerramento, quem aprovou); o nome do claim `name` vai em `actor_label` (ADR 27). Ação sem tenant alvo (planos) vai para a trilha do tenant de plataforma.
 - **Kagi:** passos 1 e 2 agora. O fato sai na mesma transação do `INSERT` no `audit_log` (ou na transação própria da falha); `GET /v1/audit` responde com `Deprecation: true` e `Link: </kiroku/v1/entries?source=kagi>; rel="successor-version"`. O passo 3 (migração que remove a tabela, o trigger, a rota) fica para quando a tela Auditoria do Mado ler do Kiroku: até lá o console ainda pode ler a rota antiga.
 
 ### 14. Sozinho no BYOC
