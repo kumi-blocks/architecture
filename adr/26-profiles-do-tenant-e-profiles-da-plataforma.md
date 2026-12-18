@@ -261,3 +261,12 @@ PR 2 (parte A, tamanho M/L):
 - **Regra contra escalada:** entra junto, na fase 1, para profiles, pessoas e apps: só se concede escopo que o autor da requisição tem. O tenant da plataforma segue a mesma regra.
 - **Limite:** 50 profiles por tenant, em `Settings` da instalação.
 - **Tenant da plataforma:** pode criar profiles com escopos só da plataforma (por exemplo, operador só leitura).
+
+### Ajuste da implementação (fase 1)
+
+- **Regra contra escalada:** vale para os escopos `kagi:*` e para os só da plataforma, não para os escopos de produto. Na forma literal, nenhum admin de cliente daria escopos de `kura`, `nagare` ou `kiroku`, porque o `tenant-admin` não os tem; a criação de apps de produto pelo admin pararia. Fechar a regra para os produtos depende de decidir se o `tenant-admin` passa a ter os escopos dos produtos contratados (`KAGI-0011 scope_not_held`).
+- **De onde vem o que o autor tem:** do Kagi (escopos efetivos da pessoa, escopos do app), não do token: o token enviado ao Kagi só leva escopos `kagi:*`. Só conta o que é novo; manter um escopo que o alvo já tem não é conceder.
+- **App de admin da plataforma (`admin-apps`):** a regra não compara o que o operador tem no tenant da plataforma, porque ele concede em outro tenant; vale só a checagem de catálogo do tenant de destino. A rota continua presa a `kagi:tenants:write`, que é só da plataforma.
+- **Login:** as mensagens de conta bloqueada e de conta desativada ainda dizem que a conta existe; o login por código não mudou, porque o console só aceita senha.
+- **Apps M2M antigos:** ganham o claim `name` (nome do app) quando forem alterados; não há reconciliação para eles.
+

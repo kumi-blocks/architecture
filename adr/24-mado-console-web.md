@@ -347,18 +347,18 @@ Fica fora, em card próprio: convite por email (29), renomear e apagar pessoa no
 | `amr` no access token do Kagi (ADR 16) | existe (`object/token_jwt.go`) | usa; o e2e confere |
 | `PUT /v1/tenants/{id}` no Kagi | existe (`applyTenantState`) | nada a fazer |
 | Logout do Kagi com retorno | existe; falta só a raiz do console em `KAGI_CONSOLE_REDIRECT_URIS` | configura no chart e no e2e |
-| `private_key_jwt` no app de console (seção 2) | **não existe** | o e2e grava a credencial federada do app de console do tenant de teste direto no banco do Kagi (`application.federated_credentials`); registrar card no Kagi |
+| `private_key_jwt` no app de console (seção 2) | existe a partir da ADR 29 (`KAGI_CONSOLE_JWKS_URI`, aplicado no provisionamento e reconciliado na subida) | o e2e sobe o Kagi com a variável; nenhum passo manual |
 | `prompt=login` ignora o MFA lembrado (seção 7) | existe; o e2e pede o código de novo no step-up | nada |
 | Medição de uso no Kanri (`GET /v1/tenant/usage`) | **não existe** | a tela mostra plano, limites e `usage_blocked`, sem uso |
 | OpenAPI do Kiroku | existe (`kiroku/api/openapi/kiroku.v1.yaml`) | copiado para `contracts/`; Auditoria no console |
 | Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
 | Leitura do pedido de encerramento em aberto no Kanri | **não existe** | quem pede vê o prazo na resposta; o outro operador vê sempre "Aprovar encerramento", e o Kanri recusa com `KANRI-0004` quando não há pedido |
 | Chart do Mado (seção 11) | **adiado**: o console roda só localmente por enquanto | nada; entra num card próprio quando o console for implantado |
-| Nome e email no token do app de console (13.1) | **não existe**: `TokenFields` só tem os escopos | lê `displayName` e `email` quando vierem; até lá busca a pessoa pelo proxy, quando pode |
-| Recusar `platform-operator` fora do tenant da plataforma (13.4) | **não existe** | não oferece o profile fora da área da plataforma |
+| Nome no token do app de console (13.1) | existe a partir da ADR 27 (claim `name`); o email fica fora (ADR 27, Respostas) | usa o nome do token; busca pelo proxy só o nome de outras pessoas |
+| Recusar `platform-operator` fora do tenant da plataforma (13.4) | existe a partir da ADR 26 (`KAGI-0010`); o `GET /v1/scopes` já não lista esses itens para clientes | mostra o que o Kagi lista; um profile antigo que a pessoa ainda tem aparece para poder ser tirado |
 | Convite, ou senha inicial que expira, ao criar pessoa pela plataforma (13.6) | **não existe** | o BFF orquestra app temporário, pessoa e remoção do app; a senha inicial é gerada e mostrada uma vez |
-| Nome do autor (`actor.label`) nos eventos de auditoria (13.7) | **não preenchido** pelos produtos | resolve o ID pelo Kagi quando pode |
-| `POST /v1/users` com username repetido responder 409, não 500 (13.6) | **responde 500** (chave duplicada no banco) | o operador vê "Kagi indisponível"; tentar outro username |
+| Nome do autor (`actor.label`) nos eventos de auditoria (13.7) | preenchido a partir da ADR 27 por Kagi, Kanri, Nagare e Kiroku com o claim `name`; o Kura ganha pelo join | usa o label; resolve pelo Kagi só quando falta |
+| `POST /v1/users` com username repetido responder 409, não 500 (13.6) | existe a partir da fase 1 (ADR 24, seção 14) | mostra o detalhe do Kagi |
 | Chart guarda-chuva do BYOC | **não existe** | o chart do Mado entra como dependência quando existir |
 
 ## Ataque à escolha
