@@ -506,3 +506,13 @@ A Kumi não tem cliente em produção. Por isso `kura:balances:write` vira `kura
 - **Segundo fator do tenant:** é a regra do `MfaItems` da organização (`Required` ou `Optional`). O Kagi só volta a pôr `Required` no tenant da plataforma.
 - **Lista de IPs:** é uma coluna nova da organização, `ip_allowlist`. O `IpWhitelist` do Casdoor é uma lista só, de 200 caracteres, sem rótulo e sem as chaves `console` e `api`, e só vale nas páginas hospedadas.
 - **Fuso horário:** coluna `time_zone` da organização. Sem valor, vale America/Sao_Paulo.
+
+### Ajuste de 2026-12-18: escopo de base
+
+O console lê o contrato do tenant em `GET /v1/tenant` do Kanri, com `kanri:tenant:read`. Uma pessoa cujo profile do tenant não tinha esse escopo não via produto nenhum, e o Kagi recusava o token do Kanri (`invalid_target`). Ler o próprio tenant passa a ser um direito de toda pessoa, não um escopo que cada profile precisa carregar.
+
+- **No catálogo:** o escopo ganha a marca `baseline: true`, que o `GET /v1/scopes` também mostra. Hoje só `kanri:tenant:read` a tem. Um escopo de base não pode ser `platform_only`.
+- **No Kagi:** o cálculo dos escopos efetivos soma a base a toda pessoa de qualquer tenant, sejam quais forem os profiles e os escopos soltos. Por isso o token, o `GET /v1/users/{id}` e a regra contra escalada veem o escopo. A regra mora no código que calcula os escopos (ADR 31), e a reconciliação dos profiles leva a base às pessoas que já existiam.
+- **Sem conceder nem tirar:** um profile ou uma pessoa que lista um escopo de base é recusado com `KUMI-0001`. A regra contra escalada nunca barra um escopo de base. Os profiles de sistema deixam de listá-lo, e o `auditor` fica com `kiroku:audit:read` e `kiroku:audit:verify`.
+- **Apps:** a base é das pessoas. Um app continua recebendo só os escopos que tem.
+- **No editor do Mado:** o escopo de base aparece marcado e travado, com o aviso "every person has it", e nunca vai no corpo do profile nem da pessoa.
