@@ -399,3 +399,9 @@ Criação no primeiro acesso (S), MFA do IdP por provedor (S), conferência no I
    - a sessão vive até vencer (8 h, ou menos se o tenant encurtar), e o corte na hora é desativar a pessoa na Kumi (recomendado);
    - o Kagi guarda o refresh token do IdP e confere a conta no IdP a cada 30 min, encerrando a sessão se o IdP recusar;
    - SCIM de volta.
+
+## Respostas (2026-12-18)
+
+1. **Primeiro login por SSO:** só quem o admin já convidou (ADR 29). O SSO vincula a pessoa que já existe; não há criação no primeiro acesso.
+2. **Segundo fator depois do SSO, com a política em `required`:** sempre o TOTP do Kagi depois do IdP. Não há opção de confiar na MFA do provedor; a ADR 16 D4 fica como está.
+3. **Pessoa desligada no IdP com sessão aberta:** a sessão vive até vencer. O corte imediato é desativar a pessoa na Kumi. Não há checagem periódica no IdP nem SCIM.
