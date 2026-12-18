@@ -323,6 +323,23 @@ As entradas do Kiroku têm `actor.label`, que os produtos não preenchem; a tela
 
 **Decisão:** A. O valor sai no formato que o Kura espera (`America/Sao_Paulo`).
 
+### 14. O que ficou aberto depois da seção 13 (aceito em 2026-12-18)
+
+Os pontos que dependiam de outros módulos foram decididos nas ADRs 26 a 29 e entram em três fases. Cada fase fecha com testes e commit local, e a próxima começa depois do uso local da anterior.
+
+| Fase | O que entra | ADR | Repositórios |
+|---|---|---|---|
+| 1, segurança | Escopos e profiles só da plataforma recusados em tenant de cliente; só se concede o que se tem; login com a mesma mensagem para pessoa inexistente e senha errada; `409` para username repetido | 26 (parte B), 28 | kagi, mado |
+| 1, segurança | O app de console de cada tenant confia no Mado sozinho (`KAGI_CONSOLE_JWKS_URI` e reconciliação); some o passo manual de `federated_credentials` | 29 (ponto C) | kagi, mado |
+| 1, segurança | `name` nos tokens do console; produtores preenchem `actor_label`; nome do operador sai dos `details` assinados | 27 (fase 1) | kagi, libs, kanri, nagare, kiroku, mado |
+| 2, onboarding | Senha temporária com troca obrigatória e prazo; API de onboarding da plataforma no lugar do app temporário; tela de convites | 29 (pontos A e B) | kagi, kagi/web, mado |
+| 2, onboarding | Apelido do tenant (`/t/acme`) no Kagi, com alias e resolução pública | 28 (ponto A) | kagi, mado |
+| 3, autonomia do cliente | Profiles do tenant, com tela no console | 26 (parte A) | kagi, mado |
+| 3, autonomia do cliente | Projeção de diretório no Kiroku (`kagi.actor.*`) | 27 (fase 2) | libs, kagi, kiroku |
+| 3, autonomia do cliente | "Encontre sua organização" por email | 28 (ponto B) | kagi, kagi/web, mado |
+
+Fica fora, em card próprio: convite por email (29), renomear e apagar pessoa no Kagi (27), descoberta por domínio verificado (28) e o locale `pt` do console.
+
 ## Dependências fora do Mado
 
 | Dependência | Situação no código | O que o Mado faz até lá |
