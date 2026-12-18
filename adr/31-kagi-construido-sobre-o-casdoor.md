@@ -224,3 +224,7 @@ Cada passo entrega sozinho, deixa o Mado e os e2e verdes e não depende do segui
 - **Código de login amarrado à chave:** o console manda `dpop_jkt` no authorize (RFC 9449), e o código só é trocado com a mesma chave.
 - **Grants que a Kumi não usa:** saem `password`, `implicit` e os demais. Ficam `authorization_code` com PKCE, `refresh_token` e `client_credentials`.
 - **Entrega do Kagi (imagem e GitOps):** vai para o KUM-124, com a esteira de release dos outros repositórios.
+
+## Status da implementação (2026-12-18)
+
+- **`dpop_jkt`:** `POST /v1/sign-in/password` e `sso/start` levam o thumbprint da chave DPoP do console. O fluxo o guarda, e o código o leva em `token.code_dpop_jkt`. Na troca, uma prova de outra chave, ou nenhuma, responde `invalid_dpop_proof` antes de o código ser gasto.

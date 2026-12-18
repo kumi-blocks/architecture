@@ -405,3 +405,26 @@ Criação no primeiro acesso (S), MFA do IdP por provedor (S), conferência no I
 1. **Primeiro login por SSO:** só quem o admin já convidou (ADR 29). O SSO vincula a pessoa que já existe; não há criação no primeiro acesso.
 2. **Segundo fator depois do SSO, com a política em `required`:** sempre o TOTP do Kagi depois do IdP. Não há opção de confiar na MFA do provedor; a ADR 16 D4 fica como está.
 3. **Pessoa desligada no IdP com sessão aberta:** a sessão vive até vencer. O corte imediato é desativar a pessoa na Kumi. Não há checagem periódica no IdP nem SCIM.
+
+## Status da implementação (2026-12-18)
+
+- **C1 no Kagi:**
+  - `discover` por domínio verificado, `POST /v1/sign-in/sso/start` e `/finish`;
+  - o vínculo por `sub` (ou `oid`), ou na primeira vez por email confirmado no domínio verificado, só para quem foi convidado;
+  - `federated_identities` (migração 00011), listar e desvincular;
+  - `initial_credential: sso` e `ProviderRedirectURI` em `<origem do console>/bff/sso/callback`.
+  - Uma recusa de `initial_credential: sso` responde `400` (o `ValidationFailed` da kumi-core), não o `422` do ponto 3.
+- **C2 no Kagi:**
+  - `GET` e `PUT /v1/sign-in-policy`, com a limpeza das senhas e `user.password_cleared`;
+  - `PUT /v1/users/{id}/break-glass` e a proteção da última pessoa de emergência (`409`);
+  - recuperação só para quem tem a marca, e TOTP sempre na emergência;
+  - apagar o último provedor volta a política para `optional`.
+- **Mado:**
+  - a chave DPoP nasce no `StartSignIn`;
+  - `POST /bff/sign-in/sso/start` responde JSON com a `authorize_url`, e a SPA navega até ela, porque um `fetch` não segue um 302 entre sites;
+  - `GET /bff/sso/callback` com o cookie `__Host-mado-sso`, que é `Lax`;
+  - as telas de login, da pessoa e da política.
+- **Fica fora:**
+  - a coluna `initial_credentials.channel` e o onboarding da plataforma com `sso`;
+  - `KAGI_SSO_PREVERIFIED_DOMAINS`, que não está na lista da C1;
+  - a lista manual do ponto 9.
