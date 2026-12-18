@@ -32,5 +32,7 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [28](adr/28-como-a-pessoa-chega-ao-login-do-tenant.md) | Como a pessoa chega ao login do seu tenant (substituída pela 30) |
 | [29](adr/29-onboarding-das-pessoas-de-um-cliente.md) | Onboarding das pessoas de um cliente |
 | [30](adr/30-login-no-console-pela-api-do-kagi.md) | Login no console pela API do Kagi |
+| [31](adr/31-kagi-construido-sobre-o-casdoor.md) | O Kagi construído sobre o Casdoor |
+| [32](adr/32-escopos-perfis-e-areas-do-console.md) | Escopos, profiles e áreas do console |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
