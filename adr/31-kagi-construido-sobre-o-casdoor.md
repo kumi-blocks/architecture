@@ -216,3 +216,9 @@ Cada passo entrega sozinho, deixa o Mado e os e2e verdes e não depende do segui
 - **Rótulos dos escopos:** `label{en,pt}` dos contratos dos produtos sai em `GET /v1/scopes` e o console usa no editor de perfis.
 - **Claim `name` da aplicação:** fica em `Application.TokenAttributes`, o recurso do próprio Casdoor para claims extras, usado como ele foi feito.
 - **CI do Kagi:** passa a rodar em Postgres e com `make contracts-check`, nesta mesma issue.
+
+## Respostas da terceira rodada (2026-12-18)
+
+- **Código de login amarrado à chave:** o console manda `dpop_jkt` no authorize (RFC 9449), e o código só é trocado com a mesma chave.
+- **Grants que a Kumi não usa:** saem `password`, `implicit` e os demais. Ficam `authorization_code` com PKCE, `refresh_token` e `client_credentials`.
+- **Entrega do Kagi (imagem e GitOps):** vai para o KUM-124, com a esteira de release dos outros repositórios.
