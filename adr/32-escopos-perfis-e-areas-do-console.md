@@ -516,3 +516,12 @@ O console lê o contrato do tenant em `GET /v1/tenant` do Kanri, com `kanri:tena
 - **Sem conceder nem tirar:** um profile ou uma pessoa que lista um escopo de base é recusado com `KUMI-0001`. A regra contra escalada nunca barra um escopo de base. Os profiles de sistema deixam de listá-lo, e o `auditor` fica com `kiroku:audit:read` e `kiroku:audit:verify`.
 - **Apps:** a base é das pessoas. Um app continua recebendo só os escopos que tem.
 - **No editor do Mado:** o escopo de base aparece marcado e travado, com o aviso "every person has it", e nunca vai no corpo do profile nem da pessoa.
+
+### Ajuste de 2026-12-18: SSO pelos tipos de provedor do Kagi
+
+O formulário de SSO pedia emissor e as três URLs (autorização, token, userinfo) porque a API só tinha o OIDC genérico. Passa a ser assim:
+
+- O Kagi expõe os tipos de provedor que suporta (`GET /v1/identity-provider-types`): hoje `oidc`, `google` e `microsoft`, os que a ADR 31 mantém, cada um com os campos que pede. O console mostra um select com esses tipos e só os campos do escolhido; a lista não fica escrita no console.
+- `google`: client ID e secret. `microsoft`: client ID, secret e, opcional, o ID do diretório do cliente. `oidc`: emissor, client ID e secret; o Kagi lê `<emissor>/.well-known/openid-configuration` ao salvar, recusa emissor que não responde ou não bate, e guarda as URLs descobertas.
+- Os tipos são os do Casdoor (`Google`, `AzureAD`, `Custom` com descoberta), no próprio código dele, como pede a ADR 31.
+- A resposta de cada provedor traz a URL de retorno (redirect URI), que o console mostra para o admin copiar e cadastrar no provedor dele.
