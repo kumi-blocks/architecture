@@ -35,5 +35,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [31](adr/31-kagi-construido-sobre-o-casdoor.md) | O Kagi construído sobre o Casdoor |
 | [32](adr/32-escopos-perfis-e-areas-do-console.md) | Escopos, profiles e áreas do console |
 | [33](adr/33-kumi-storage-object-storage-unificado.md) | `kumi-storage`: object storage unificado, e o arquivo do Kiroku e o logo no console (proposto) |
+| [34](adr/34-login-no-console-pelo-sso-do-tenant.md) | Login no console pelo SSO do tenant, fase C da 30 (proposto) |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
