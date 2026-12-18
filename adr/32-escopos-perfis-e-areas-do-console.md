@@ -495,3 +495,7 @@ O dono do produto mudou a resposta sobre a MFA. Ela deixa de ser sempre obrigat�
 - **Nos produtos (ajusta a ADR 16 D4):** hoje a `kumi-auth` recusa permissões de dinheiro a um token de pessoa sem `mfa` no `amr`. O produto não pode confiar na simples ausência do `amr`. Por isso o Kagi passa a pôr no token de pessoa uma claim assinada com a política do tenant (`kumi_mfa: optional`), e a `kumi-auth` aceita dinheiro sem `mfa` só quando essa claim diz `optional`. O DPoP continua obrigatório para dinheiro em qualquer caso.
 - **No console:** o BFF não pede step-up quando a política está desligada. O `MADO-0001` só acontece com a política ligada.
 - **O que se perde:** com a MFA desligada, quem descobre a senha de uma pessoa move dinheiro em nome dela. A decisão é do cliente, e a trilha registra quem desligou e quando.
+
+### Ajuste de 2026-12-18: renomes sem apelido
+
+A Kumi não tem cliente em produção. Por isso `kura:balances:write` vira `kura:limits:write` direto, em todo lugar, sem apelido, sem reconciliação e sem `renamed_from` no bloco `x-kumi-scopes`. Um renome depois do primeiro cliente volta a precisar de apelido, decidido no ADR daquele renome.
