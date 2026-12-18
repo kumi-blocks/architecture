@@ -1,6 +1,6 @@
 # 33: `kumi-storage`, uma porta única de object storage, e os primeiros usos
 
-- **Status:** Proposto em 2026-12-18 (card a abrir), com as perguntas no fim
+- **Status:** Aceito em 2026-12-18, com as respostas no fim
 - **Data:** 2026-12-18
 - **Base:** ADRs 07, 09 (BYOC sem plano de controle), 21, 22, 23 (seções 6, 8, 10 e 14), 25, 31 (o Kagi é dono do código; dado da Kumi é coluna) e 32 (resposta 6: a marca aparece dentro do console); a porta `kumi-keys` como modelo de lib com provedores; o código do branch `kum-129-mado` (`kiroku`, `kagi`, `mado`, `libs`); o card KUM-44 do Kura.
 - **Ajusta:** `23` seção 10 (um bucket só com object lock para arquivo e exportação; `minio-go` direto no Kiroku); `32` resposta 6 e a página Marca do Mado (o logo deixa de ser uma URL digitada e passa a ser um arquivo enviado).
@@ -229,7 +229,7 @@ Tudo isso está na porta da Decisão 1.
 | 4 | `go/azblob` e `go/gcs`, com Azurite, fake-gcs-server e o job de nuvem real; exemplo de Terraform dos buckets por nuvem no chart do BYOC | M (cerca de 1,5 semana) |
 | 5 | KUM-44 no Kura, com o próprio ADR, sobre a lib | fora desta ADR |
 
-As fases 2 e 3 são independentes entre si e podem andar em paralelo depois da 1. A 4 pode esperar o primeiro BYOC na nuvem (pergunta 4).
+As fases 2 e 3 são independentes entre si e podem andar em paralelo depois da 1. A 4 entra junto, logo depois da 1 (resposta 4).
 
 ## Trade-offs
 
@@ -258,3 +258,10 @@ As fases 2 e 3 são independentes entre si e podem andar em paralelo depois da 1
 2. **Arquivo da trilha depois do encerramento do tenant:** a ADR 09 apaga os dados do tenant 90 dias depois do encerramento; o arquivo da ADR 23 fica 5 anos em compliance e não pode ser apagado antes. Recomendação: o arquivo fica até o fim da retenção, com base em obrigação legal, e o encerramento apaga todo o resto e registra que o arquivo continua. A alternativa é cifra por tenant e apagar a chave, o que abre mão do WORM de verdade.
 3. **S3 self-hosted da nuvem da Kumi:** MinIO (o que já usamos no stack e no teste) ou Ceph RGW (via Rook) em produção? Recomendação: Ceph RGW em produção, pela maturidade em operação de longo prazo e pelo object lock compatível; MinIO no stack local e nos testes. Vale conferir antes as mudanças recentes na distribuição da edição comunitária do MinIO. A lib não muda com a escolha.
 4. **Azure e GCS agora ou no primeiro BYOC:** construir a fase 4 logo depois das fases 2 e 3, ou só quando houver o primeiro contrato BYOC naquela nuvem? Recomendação: a porta e a conformidade já nascem pensadas para as três (fase 1); o Azure entra na fase 4 logo depois; o GCS espera o primeiro cliente, porque o emulador cobre pouco e o custo de manter sem uso é real.
+
+## Respostas (2026-12-18)
+
+1. **Classificação:** só por campo, como a ADR 23 já faz. Não há rótulo de sensibilidade por item.
+2. **Tenant encerrado:** o arquivo da trilha fica travado até o fim do prazo legal; o resto do tenant sai em 90 dias. A chave do tenant não é apagada para tornar o arquivo ilegível.
+3. **S3 da nuvem da Kumi:** usamos o S3 gerenciado (AWS) em produção, não um S3 self-hosted. MinIO fica só no ambiente local e nos testes. Isso abre uma exceção à regra de só infra self-hosted, para o object storage.
+4. **Azure e GCS:** os dois entram já, logo depois da fase 1, com Azurite e fake-gcs-server nos testes.
