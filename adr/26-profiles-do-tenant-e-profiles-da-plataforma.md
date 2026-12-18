@@ -270,3 +270,11 @@ PR 2 (parte A, tamanho M/L):
 - **Login:** as mensagens de conta bloqueada e de conta desativada ainda dizem que a conta existe; o login por código não mudou, porque o console só aceita senha.
 - **Apps M2M antigos:** ganham o claim `name` (nome do app) quando forem alterados; não há reconciliação para eles.
 
+
+### Escopos de produto do `tenant-admin` (2026-12-18)
+
+- **Decisão do dono do produto:** o `tenant-admin` tem todos os escopos dos produtos (`kura:*`, `nagare:*`, `kiroku:audit:*`), inclusive os de dinheiro, e o `kanri:tenant:read`. Ele usa só o que o cliente contratou, porque cada produto recusa o que não foi contratado (`KUMI-0003`). Quem quer um admin sem acesso a dinheiro cria um profile próprio. É o modelo do grupo admin da Lerian.
+- **Fica de fora:** `kiroku:exports:write` e `kiroku:settings:write` continuam concedidos escopo a escopo (ADR 25). O `auditor` ganha só o `kanri:tenant:read`.
+- **Por que o `kanri:tenant:read`:** o console lê o contrato do tenant com o token da pessoa. Sem ele, a pessoa entra e não vê produto nenhum.
+- **Achado junto:** no Kagi, um refresh pedido para um produto em que a pessoa não tem escopo rotacionava o refresh token antes de recusar e apagava o novo. Com isso, a sessão do console acabava. A recusa agora vem antes da rotação.
+- **Próximo passo, não feito:** como o `tenant-admin` passa a ter os escopos de produto, a regra contra escalada pode valer também para eles (`KAGI-0011`).
