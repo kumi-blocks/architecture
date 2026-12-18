@@ -1,7 +1,7 @@
 # 31: O Kagi é construído sobre o código do Casdoor, não em volta dele
 
-- **Status:** Proposto em 2026-12-18 (KUM-129), para revisão do dono do produto
 - **Status:** Aceito em 2026-12-18 (KUM-129), com as respostas no fim
+- **Data:** 2026-12-18
 - **Base:** ADRs 03, 06, 14, 16, 19, 24 e 26 a 30; a direção do dono do produto de 2026-12-18 ("o Casdoor se adapta ao Kagi, não o contrário"); o código do branch `kum-129-mado` (`kagi`) e o xorm `v1.1.6`.
 - **Substitui:** em `06`, a regra "patches de poucas linhas no upstream, divergência pequena para continuar fazendo backport" e "arquivos nossos dentro do pacote do upstream, para não espalhar mudança nos arquivos dele"; a pendência 5 (banco ou schema de cada um).
 - **Ajusta:** `30` ponto 2 (como o email único é garantido no banco) e a fase B (o que sai junto com as páginas hospedadas); `14` e `19` (o frontend do Casdoor deixa de ser mantido depois da fase B da `30`).
