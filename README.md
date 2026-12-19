@@ -21,6 +21,8 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [14](adr/14-kagi-v1-completa-e-binario-enxuto.md) | Kagi: `/v1` completa e binário enxuto |
 | [15](adr/15-kumi-events-implementacao-do-08.md) | Implementação do 08 na `kumi-events` |
 | [16](adr/16-seguranca-do-token-rotacao-audiencia-dpop-mfa.md) | Rotação, audiência por recurso, DPoP e MFA nos escopos de dinheiro |
+| [18](adr/18-nagare-leitura-por-cursor-recuperacao-e-reentrega.md) | Nagare: leitura por cursor, recuperação, reentrega e desligamento automático (proposto) |
+| [19](adr/19-kagi-paginas-de-login-sem-o-casdoor.md) | Kagi: páginas de login da Kumi, sem nada do Casdoor (ajustada pela 30: o login do console sai das páginas do Kagi, e a fase B dela removeu as páginas; proposto) |
 | [20](adr/20-kura-api-gerada-rate-limit-licenca.md) | Kura: API gerada do código, rate limit e licença |
 | [21](adr/21-fim-do-hashira-tenants-pelo-kanri-e-rls-nos-produtos.md) | Fim do Hashira: tenants pelo Kanri e RLS nos produtos |
 | [22](adr/22-chave-da-licenca-e-pacote-do-byoc.md) | Chave de assinatura da licença e pacote do BYOC |
@@ -34,8 +36,8 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [30](adr/30-login-no-console-pela-api-do-kagi.md) | Login no console pela API do Kagi |
 | [31](adr/31-kagi-construido-sobre-o-casdoor.md) | O Kagi construído sobre o Casdoor |
 | [32](adr/32-escopos-perfis-e-areas-do-console.md) | Escopos, profiles e áreas do console |
-| [33](adr/33-kumi-storage-object-storage-unificado.md) | `kumi-storage`: object storage unificado, e o arquivo do Kiroku e o logo no console (proposto) |
-| [34](adr/34-login-no-console-pelo-sso-do-tenant.md) | Login no console pelo SSO do tenant, fase C da 30 (proposto) |
+| [33](adr/33-kumi-storage-object-storage-unificado.md) | `kumi-storage`: object storage unificado, e o arquivo do Kiroku e o logo no console |
+| [34](adr/34-login-no-console-pelo-sso-do-tenant.md) | Login no console pelo SSO do tenant, fase C da 30 |
 | [35](adr/35-segredos-do-ambiente.md) | Segredos do ambiente: gerados no cluster no dev, da nuvem do cliente no BYOC (proposto) |
 | [36](adr/36-postgres-do-ambiente.md) | Postgres do ambiente: CloudNativePG no dev, gerenciado no BYOC, um Job para roles e bancos (proposto) |
 | [37](adr/37-observabilidade-do-ambiente.md) | Observabilidade do ambiente: OTLP para um Collector, LGTM num pod no dev (proposto) |
