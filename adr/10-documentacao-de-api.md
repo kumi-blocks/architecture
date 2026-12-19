@@ -2,6 +2,7 @@
 
 - **Status:** Aceito em 2026-12-17 (decisões D1 a D5 no fim)
 - **Data:** 2026-12-17
+- **Nota (2026-12-19):** a publicação no repo de docs segue a ADR 38. Os Apps de CI, docs, GitOps e release viraram um GitHub App só da organização, com os secrets de org `KUMI_APP_ID` e `KUMI_APP_PRIVATE_KEY`; onde este texto cita `KUMI_RELEASE_APP_*` ou `KUMI_DOCS_APP`, vale esse App.
 - **Base:** ADR-0009 (contrato no serviço, `kumi-apitools`), ADR-0019 (docs públicas no Mintlify), ADR-0028 (release), ADR 08 (eventos: JSON Schema e AsyncAPI a partir do schema da API)
 - **Revê:**
   - ADR-0009 na fonte do contrato: o OpenAPI passa a ser **gerado do código** (code-first), não escrito à mão;
