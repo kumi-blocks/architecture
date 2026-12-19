@@ -26,7 +26,9 @@ A documentação passa a ter também páginas escritas à mão (visão geral, ar
 - **Só publica o que mudou.** O `publish.sh` compara o contrato exportado, normalizado, com o publicado. Igual, com título e prefixo iguais, não escreve nada e não abre PR.
 - **Um PR por serviço**, no branch `openapi/<serviço>`, refeito a partir da `develop` do repo de docs a cada publicação e atualizado se já está aberto. Dois merges antes de o PR entrar viram um PR só, com o contrato mais novo.
 - **Rótulo:** a entrada do changelog é `<data> · <sha curto>`, com a versão do contrato (`info.version`, a linha `/v1`) e o repositório de origem. O corpo é o `oasdiff changelog` contra o publicado. Sem release, não há outro número a usar.
-- **Quebra:** o gate fica no PR do serviço. O rótulo `api-breaking` no PR deixa a quebra passar. No push, o merge já aconteceu: a publicação não bloqueia e marca a entrada como quebra de compatibilidade.
+- **Quebra:** o gate fica no PR do serviço, contra o contrato da branch base do PR (o que a `develop` serve). Comparar com o publicado faria o PR seguinte a uma quebra aceita falhar até o PR de docs entrar. O rótulo `api-breaking` no PR deixa a quebra passar. No push, o merge já aconteceu: a publicação compara com o publicado, não bloqueia e marca a entrada como quebra de compatibilidade.
+- **Reverter fecha o PR.** Quando a `develop` do serviço volta a servir o contrato publicado, a publicação fecha o PR `openapi/<serviço>` aberto e apaga o branch, para ele não publicar um contrato que ninguém serve.
+- **A execução mais nova vence.** Uma execução cujo commit já não é a ponta da `develop` não publica: a seguinte publica.
 - A release (ADR-0028) não publica nada. Se um dia a produção ficar atrás da `develop` o bastante para importar, uma segunda versão do site, alimentada pela release, é outro ADR.
 
 ### 2. Dono de cada arquivo no `kumi-blocks/kumi-api-docs`
@@ -75,4 +77,5 @@ Substitui a D1 do ADR 10 (reusar o App de release): o motivo dela era publicar d
 
 - O site mostra o contrato da `develop`, que é o que os ambientes rodam.
 - O primeiro conteúdo do `kumi-api-docs` saiu do mesmo `publish.sh`, a partir do contrato commitado de cada serviço, que o teste de drift garante igual ao que o código serve. O primeiro merge de cada serviço com o pipe não muda nada se o contrato for o mesmo.
+- Dois PRs de docs de serviços diferentes que mudam o mesmo código compartilhado (um `KUMI-*`) ou a navegação conflitam no `erros.mdx` ou no `docs.json`, que os dois regeneram. Depois que o primeiro entra, uma execução manual do `openapi` do segundo serviço refaz o branch sobre a `develop` e resolve; a próxima mudança de contrato dele também.
 - O Actions está desligado nos repositórios da org. Até ser ligado, nada publica sozinho, e o CI do repo de docs não roda.
