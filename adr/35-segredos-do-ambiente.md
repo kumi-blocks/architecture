@@ -48,8 +48,8 @@ O dev guardava tudo num Vault do próprio cluster (raft num volume local), lido 
 
 **Dev e local: opção C, o chart `kumi-secrets`.** Um hook (pre-install e pre-upgrade, que o Argo CD roda como `PreSync`) com dois containers:
 
-1. `alpine/openssl` gera, num `emptyDir` em memória, um candidato para cada chave listada nos values: `password` (48 hexadecimais), `ec-p256` (PKCS#8 PEM), `aes256` (32 bytes em base64) ou um valor fixo;
-2. `alpine/k8s` cria o Secret que não existe e acrescenta a chave que falta, por `kubectl create` e `kubectl patch` com `op: add`. Uma chave que já existe nunca é tocada: um sync não rota nada.
+1. `alpine/openssl` gera, num `emptyDir` em memória, um candidato para cada chave listada nos values: `password` (48 hexadecimais), `ec-p256` (PKCS#8 PEM), `aes256` (32 bytes em base64) ou um valor fixo, que passa por base64 até o arquivo e por isso chega intacto, com qualquer caractere;
+2. `alpine/k8s` cria o Secret que não existe e acrescenta a chave que falta, por `kubectl create` e por um merge patch só com as chaves ausentes (também num Secret que existe vazio). Uma chave que já existe, mesmo vazia, nunca é tocada: um sync não rota nada.
 
 Um ConfigMap `kumi-secrets-spec` (a lista, sem valores) é aplicado depois do Job: é ele que deixa o app fora de sync quando a lista muda, e então o Argo CD roda o Job de novo. O Role do Job só pode `create` Secrets e `get`/`patch` os nomes listados. A licença do dev (pública, ADR 22) entra pelo mesmo chart como Secret comum, vinda dos values.
 
@@ -61,11 +61,13 @@ Ao recriar o cluster, os segredos e o Postgres morrem juntos e nascem juntos, en
 
 1. **"Um Secret do Kubernetes não é um cofre."** No dev, o Vault que havia guardava a chave de unseal num Secret do mesmo cluster: quem lê Secrets já lia o cofre. A opção C não piora nada e tira 300 MiB e quatro passos manuais. Em produção, o segredo vem da nuvem do cliente.
 2. **"Recriar o cluster gera chaves novas, e os dados cifrados ficam ilegíveis."** No dev o banco é recriado junto; não há dado cifrado sobrevivente. No BYOC a chave fica no KMS, fora do cluster.
-3. **"O Job pode sobrescrever uma senha em uso."** Não pode: ele só cria o que falta, e a RBAC não dá `update` nem `delete`.
+3. **"O Job pode sobrescrever uma senha em uso."** O script só escreve chaves ausentes. A RBAC não impede: `patch` nos nomes listados poderia trocar uma chave, então a garantia é o script, que está no chart e passa por revisão; a RBAC limita o raio aos Secrets da lista e tira `update`, `delete` e `list`.
 4. **"`helm lookup` faria o mesmo sem Job."** O Argo CD renderiza com `helm template`, sem acesso ao cluster; o `lookup` volta vazio e regeneraria tudo a cada sync.
 5. **"E se alguém apagar um Secret?"** O próximo sync do `kumi-secrets` (um sync pedido, ou qualquer mudança na lista, que o ConfigMap `kumi-secrets-spec` reflete) recria com valor novo. A senha de role converge pelo `kumi-provision`; uma chave de cifra nova perde o dado cifrado com a antiga, o mesmo que apagar a chave de um KMS. No dev isso é aceito; no BYOC a chave não está no cluster.
 
 ## Consequências
+
+- As senhas entram nas URLs de conexão sem codificação, então só podem ter `A-Z a-z 0-9 . _ ~ -`. O gerador produz hexadecimal; um Secret do cliente fora disso faz o `kumi-provision` falhar com a mensagem do role, antes de qualquer serviço tentar conectar. Ler a senha à parte da URL é mudança de código nos serviços.
 
 - O `kumi-gitops` perde o Vault, o ESO, o unsealer, os 25 `ExternalSecret` e o `bootstrap/` de passos manuais.
 - `environments/<env>/kumi-secrets.yaml` é a lista de todo segredo do ambiente.

@@ -41,12 +41,12 @@ O chart `kumi-postgres` fica só com o `Cluster` (instâncias, imagem, disco, re
 
 O Job conecta com o admin (`kumi-pg-admin`: o superusuário do CloudNativePG, ou o usuário mestre do gerenciado, que só precisa de `CREATEROLE` e `CREATEDB`) e, para cada banco dos values:
 
-1. cria cada role que falta e sempre aplica `ALTER ROLE ... LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD` com a senha do Secret do serviço;
-2. `GRANT <role> TO CURRENT_USER` quando o admin não é membro, que é o que o RDS exige antes de `CREATE DATABASE ... OWNER`;
+1. cria cada role que falta já `NOSUPERUSER NOBYPASSRLS` e sempre aplica `ALTER ROLE ... LOGIN NOCREATEDB NOCREATEROLE PASSWORD` com a senha do Secret do serviço. Se um role existente tiver `SUPERUSER` ou `BYPASSRLS`, o Job tira os dois; um admin que não é superusuário não pode, e então o Job falha com o erro do Postgres em vez de seguir com um role que fura o RLS;
+2. `GRANT <role> TO CURRENT_USER` quando o admin não herda o role. No Postgres 16 em diante, quem cria um role com `CREATEROLE` vira membro só com `ADMIN`, sem `SET`, e `CREATE DATABASE ... OWNER` exige poder assumir o dono; o teste é `pg_has_role(..., 'USAGE')`, que vale do 13 ao 18;
 3. cria o banco com o dono, se falta, reaplica o dono, tira tudo do `PUBLIC` e dá `CONNECT` aos roles do banco;
 4. cria vazios os schemas listados com o dono deles (hoje só o `casdoor` do `kagi_engine`).
 
-Tudo dentro dos schemas é das migrações de cada serviço. Os valores entram por variáveis do `psql` (`:'pw'`, `:"role"`), nunca por concatenação de texto.
+Tudo dentro dos schemas é das migrações de cada serviço. Os valores entram por variáveis do `psql` (`:'pw'`, `:"role"`), nunca por concatenação de texto. O Job foi rodado contra um Postgres 18 como superusuário e como um admin só com `CREATEROLE` e `CREATEDB`, duas vezes seguidas cada.
 
 Os roles agora são por produto (`kura_owner`, `kura_app`, `kura_jobs`, `kagi_owner`, `kagi_engine`, `kagi_app`, ...), no lugar do dono `kumi` com `CREATEDB` do stack local, compartilhado por todos.
 
@@ -54,7 +54,7 @@ Os roles agora são por produto (`kura_owner`, `kura_app`, `kura_jobs`, `kagi_ow
 
 1. **"Um Job com superusuário é um risco."** Só ele vê a credencial de admin; os serviços nunca. No gerenciado, o admin nem é superusuário.
 2. **"O CloudNativePG já sabe criar roles; o Job duplica."** Usar os dois seria o duplicado. O Job funciona igual nos dois mundos; os roles do CloudNativePG só num.
-3. **"Sem superusuário, `ALTER DATABASE ... OWNER` falha."** Não depois do passo 2: o admin passa a ser membro do dono.
+3. **"Sem superusuário, `ALTER DATABASE ... OWNER` falha."** Não depois do passo 2: o admin passa a herdar o dono.
 4. **"E o Kagi, que migra no boot e cria o banco se faltar?"** O banco já existe quando o Kagi sobe (onda depois do `kumi-provision`), então o `EnsureDatabase` dele não faz nada.
 
 ## Consequências
