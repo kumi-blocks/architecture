@@ -41,5 +41,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [35](adr/35-segredos-do-ambiente.md) | Segredos do ambiente: gerados no cluster no dev, da nuvem do cliente no BYOC (proposto) |
 | [36](adr/36-postgres-do-ambiente.md) | Postgres do ambiente: CloudNativePG no dev, gerenciado no BYOC, um Job para roles e bancos (proposto) |
 | [37](adr/37-observabilidade-do-ambiente.md) | Observabilidade do ambiente: OTLP para um Collector, LGTM num pod no dev (proposto) |
+| [38](adr/38-documentacao-publicada-a-partir-da-develop.md) | Documentação publicada a partir da develop: um PR por serviço no `kumi-api-docs`, só quando o contrato muda |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.

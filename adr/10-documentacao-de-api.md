@@ -7,6 +7,7 @@
   - ADR-0009 na fonte do contrato: o OpenAPI passa a ser **gerado do código** (code-first), não escrito à mão;
   - ADR-0019 no modo de juntar os contratos: os serviços empurram, em vez de o repo de docs buscar.
 - **Restrição:** nenhum SaaS externo além do Mintlify, já aprovado
+- **Revisto pelo ADR 38 em 2026-12-19:** seção 7 (workflow, repo `kumi-blocks/kumi-api-docs`, versionamento), D1 e "publicação só no release". A publicação passa a ser no push para a `develop`.
 
 ## Contexto
 
