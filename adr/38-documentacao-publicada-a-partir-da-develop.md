@@ -30,6 +30,7 @@ A documentação passa a ter também páginas escritas à mão (visão geral, ar
 - **Reverter fecha o PR.** Quando a `develop` do serviço volta a servir o contrato publicado, a publicação fecha o PR `openapi/<serviço>` aberto e apaga o branch, para ele não publicar um contrato que ninguém serve.
 - **A execução mais nova vence.** Uma execução cujo commit já não é a ponta da `develop` não publica: a seguinte publica.
 - A release (ADR-0028) não publica nada. Se um dia a produção ficar atrás da `develop` o bastante para importar, uma segunda versão do site, alimentada pela release, é outro ADR.
+- **O site de produção sai da `main` do `kumi-api-docs`.** O contrato entra pela `develop` do repo de docs, que o Mintlify mostra só como preview. A versão publicada é a `main`, que avança quando a `develop` do repo de docs entra nela.
 
 ### 2. Dono de cada arquivo no `kumi-blocks/kumi-api-docs`
 
