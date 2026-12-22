@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** ADRs 03, 08, 13, 15, 16, 21 e 23; achados da implementação do Kiroku (KUM-128).
 - **Ajusta:** `03` (nome dos eventos de revogação e rotação), `08` seção 8 (o que acontece com a assinatura quando o produto sai do contrato), `16` (o `sub` do token de app), `23` seção 11 (papéis que leem a trilha).
+- **Ajustado por (propostos):** `41` (o Nagare só ingere para quem o tem ligado).
 
 ## Contexto
 

@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** `02` (registro em memória, prontidão, revalidação), `04` (planos e cotas), `05`, `07` (RLS), `08` (envelope, outbox), `09` (Kanri, `kanri.tenant.v1`, estados, Kagi), `10` (huma e `kumi-openapi`)
 - **Não revê:** nada do `09`. Este ADR desce do "o quê" do `09` para o "como" da primeira versão, e registra o que fica para depois.
+- **Ajustado por (propostos):** `41` (campo `extensions` no registro) e `39` (`tenants.json` conferido contra a licença).
 
 ## Contexto
 

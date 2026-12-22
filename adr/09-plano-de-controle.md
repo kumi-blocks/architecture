@@ -5,6 +5,7 @@
 - **Base:** `00` a `07` desta pasta (aceitos) e ADR-0027 (catálogo, Kiban, Kanri)
 - **Revê:** ADR-0010, ADR-0012, ADR-0021 (a saga), ADR-0027 (seções 2 e 10), ADR-0029 (seção 3)
 - **Vizinho:** `08-eventos-e-streaming.md`, escrito ao mesmo tempo (lido antes de fechar; ver "Alinhamento com o `08`")
+- **Ajustado por (propostos):** `39` (rotas de licença, `kind` do tenant), `40` (app não escreve contrato nem plano) e `41` (extensões no registro).
 
 ## Contexto
 

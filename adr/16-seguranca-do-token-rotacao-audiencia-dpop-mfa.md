@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Depende de:** `02`, `03` (D5, D7, D8, D10, D11), `05` (itens 7, 8 e 9), `06` (o Kagi é o fork), `14` (`/v1/keys`)
 - **Código:** `kumi-blocks/kagi` e `kumi-blocks/libs/kumi-auth`, branch `kum-121-token-security`
+- **Ajustado por (propostos):** `40` (`auth_time` mantido no refresh e MFA recente).
 
 ## Contexto
 
