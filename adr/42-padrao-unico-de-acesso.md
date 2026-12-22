@@ -1,6 +1,6 @@
 # 42: Um padrão único de acesso: quem pode chamar, sobre o tenant de quem e em qual instalação
 
-- **Status:** Aceito em 2026-12-22, com as decisões do dono no fim
+- **Status:** Aceito em 2026-12-22, com as decisões do dono no fim. Implementado, com o que falta na seção "O que continua aberto"
 - **Data:** 2026-12-22
 - **Base:** ADR 02 (dono de cada validação), 03 (D8), 08 seção 8, 09, 16 (DPoP e MFA), 26, 29, 32 (escopos declarados no contrato), 35, 40 (marcas impostas pela API) e 41
 - **Ajusta:** `03` D8 (as exceções passam a sair do contrato), `23` seção 4 (o que o registro de acesso leva, e o destino do que não pode ser gravado), `29` ponto B (até quando vale o onboarding, o convite e o contato de recuperação), `32` seções 2.1 (a marca `platform_only` dá lugar a `callers`) e 2.5 (a regra contra escalada cresce), `35` (chave própria no lugar de segredo partilhado entre serviços), `41` seção 7 (a checagem do app do Kanri vira regra comum)
@@ -130,7 +130,7 @@ Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviç
 
 **Depois de recuperado.** O contato vira o admin, com senha e segundo fator novos, também num tenant que exige SSO: ele entra por senha, como acesso de emergência. O acesso dos admins de antes é desligado, com aviso, e o novo admin religa quem deve continuar. O contato usado sai, e o console pede outro. Trocar ou remover o contato avisa o anterior e os admins. Isso, como suspender ou fechar o tenant, encerra a recuperação em andamento.
 
-**O segundo operador.** Vale para o convite do primeiro admin e para todo escopo que só um operador pode ter, venha de onde vier. Quem pediu não confirma, nem a própria pessoa, e o pedido vence em 24 h. A regra está no cálculo dos escopos de cada pessoa: o que ninguém confirmou não entra no token. Os dois primeiros operadores vêm da configuração, que é também a saída quando não há quem confirme. `KAGI_SECOND_OPERATOR=off` dispensa o segundo, e o Kagi só o aceita com `DEPLOYMENT_ENV` `local` ou `dev`. Ele avisa no log e no console, e a trilha marca o que alguém confirmou sozinho.
+**O segundo operador.** Vale para o convite do primeiro admin e para todo escopo que só um operador pode ter, venha de onde vier. Quem pediu não confirma, nem a própria pessoa, e o pedido vence em 24 h. A regra está no cálculo dos escopos de cada pessoa: o que ninguém confirmou não entra no token. Os dois primeiros operadores vêm da configuração, que é também a saída quando não há quem confirme. `KAGI_SECOND_OPERATOR=off` dispensa o segundo, e o Kagi só o aceita com `DEPLOYMENT_ENV` definido como `local` ou `dev`: sem a variável, não sobe. Ele avisa no log e no console, e a trilha marca o que alguém confirmou sozinho.
 
 **O limite.** Dizer quem é o dono de um tenant novo é palavra da Kumi. Nenhuma regra de rota substitui essa conferência: ela é controle humano, com registro, e por isso pede duas pessoas.
 
@@ -140,15 +140,15 @@ No BYOC, o primeiro admin vem da configuração (`KAGI_BOOTSTRAP_ADMIN_*`), do p
 
 Ordem na `kumi-auth`: token, chamador, escopo, segundo fator, estado do tenant, limite de taxa, handler. A regra é resolvida na subida; por requisição são comparações em memória. Num protótipo fora dos repositórios, a decisão da rota de dinheiro custou 3 ns, sem alocação. O custo real continua sendo verificar a assinatura.
 
-O Kagi passa a montar a política pelo mesmo leitor de contrato dos outros. As checagens próprias de cada serviço saem.
+O Kagi monta a política pelo mesmo leitor de contrato dos outros. As checagens próprias de cada serviço saíram.
 
 | Teste | Onde |
 |---|---|
 | Toda rota tem regra, todo escopo tem rota, e as regras 1 a 6 | Subida e CI de cada serviço |
 | **Matriz rota × chamador, gerada do contrato:** manda a toda rota um token de cada tipo, sem token, com `aud` errada e, no Kagi e no Kanri, nas duas instalações. Quem não está na lista tem de receber a recusa prevista. Estende o `authtest`. Ninguém escreve teste por rota | Cada serviço |
 | Regras 7 a 10, e a prova de que nenhuma rota `customers` deixa uma credencial utilizável no tenant | Kagi, integração |
-| Matriz em arquivo versionado. Um acesso que **se alarga** aparece no PR, e o `openapi-publish` exige a revisão do dono do acesso | Cada serviço, `tools` |
-| A decisão de quem chama só existe na `kumi-auth`, com exceções listadas | Lint |
+| Matriz em arquivo versionado. Um acesso que **se alarga** aparece no PR do serviço, e o `openapi-publish` pede a revisão do dono do acesso no PR de docs | Cada serviço, `tools`, `kumi-api-docs` |
+| A decisão de quem chama só existe na `kumi-auth`, com exceções listadas | Teste de cada serviço, com `authtest.FindCallerChecks` |
 
 **Recusas:** o registro de negação ganha o motivo (`caller`, `scope`, `second_factor`), o tipo de chamador e o tenant citado. A de um operador ou serviço fica na trilha da plataforma, que é o tenant dele. Uma métrica por motivo não depende do Kiroku, que o cliente pode ter desligado.
 
@@ -156,10 +156,10 @@ O Kagi passa a montar a política pelo mesmo leitor de contrato dos outros. As c
 
 ### 7. Onde se vê
 
-- **Equipe:** a matriz serviço × escopo × chamador × tenant, gerada no `kumi-api-docs`, com duas seções fixas: o que a plataforma faz no tenant de um cliente, e qual serviço chama qual.
-- **Operador:** a mesma matriz em Operação, no Mado, que já embute os contratos.
+- **Equipe e clientes:** a matriz serviço × escopo × chamador × tenant, gerada no `kumi-api-docs` (página `acessos`), com duas seções fixas: o que a plataforma faz no tenant de um cliente, e qual serviço chama qual.
+- **Operador:** a mesma matriz em Operação (`/ops/access`), no Mado, que já embute os contratos.
 - **Cliente, em Apps e Pessoas:** o que cada um pode chamar, a partir dos escopos. O editor de apps só oferece escopos que um app pode ter.
-- **Cliente, "O que a Kumi pode fazer no seu tenant":** a lista dos escopos `customers` em linguagem comum, com os atos já registrados.
+- **Cliente, "O que a Kumi pode fazer no seu tenant":** a lista dos escopos `customers` em linguagem comum, com os atos já registrados (`/org/kumi-access`).
 - **Proxy do Mado:** segue a mesma matriz. Só encaminha operações cujo chamador é o tipo da sessão.
 
 ### 8. O que o padrão não cobre
@@ -182,13 +182,13 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 | Fase | Repositório | O que muda | Tamanho | Risco |
 |---|---|---|---|---|
 | 0 (feita) | kagi, libs, kiroku, kura | O que não esperava o padrão (abaixo) | S | Baixo |
-| 1 | libs | Campos novos, regras 1 a 6, `x-kumi-open`, matriz gerada no `authtest`. Contrato sem os campos novos segue no modo antigo | M | Baixo |
+| 1 (feita) | libs | Campos novos, regras 1 a 6, `x-kumi-open`, matriz gerada no `authtest`. Até a fase 7, um contrato sem os campos novos seguia no modo antigo | M | Baixo |
 | 2 (feita) | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
 | 3 (feita) | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
 | 4 (feita) | kura, nagare, kiroku | Declaram os escopos | S cada | Baixo |
 | 5 (feita) | kagi, mado | Segundo operador, contato de recuperação (seção 5) e a saída do app administrativo de uso geral | L | **Alto:** muda como um cliente entra |
-| 6 | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
-| 7 | libs | Sai o modo antigo: contrato sem os campos não sobe em lugar nenhum | S | Médio |
+| 6 (feita) | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
+| 7 (feita) | libs, e todo serviço que usa a `kumi-auth` | Sai o modo antigo: contrato sem os campos não sobe em lugar nenhum | S | Médio |
 
 **O que a fase 0 deixou valendo:**
 
@@ -226,6 +226,27 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - O console mostra, no primeiro acesso, quem mais administra a organização, e pede um contato ou um segundo admin enquanto falta.
 - O Kagi não cria mais o app `admin` em nenhum tenant, e apaga na subida os que existiam. `KAGI_PLATFORM_ADMIN_SECRET` saiu.
 
+**O que a fase 6 deixou valendo:**
+
+- As telas da seção 7, sem redesenho. A do cliente lê a trilha dele e mostra o que os operadores da Kumi fizeram, também com o Kiroku desligado. Ela não existe no console da instalação do cliente, onde esses escopos não existem.
+- O proxy do Mado só encaminha uma operação a uma sessão do tipo que o contrato aceita. As outras respondem como uma operação que não existe, e não entram no menu. Um contrato que não diz quem chama impede o Mado de subir.
+- A matriz publicada sai dos contratos publicados. De um contrato que ainda não diz quem chama, a página diz só isso.
+- O `openapi-publish` compara quem pode chamar cada rota com a versão anterior e mostra a diferença no resumo. Quando alguém ganha acesso, o PR de docs leva a etiqueta `access-widened`, sai do auto-merge e recebe o status `access-review`, que espera a aprovação do dono do acesso no último commit. Uma primeira versão conta como acesso que se alarga.
+
+**O que a fase 7 deixou valendo:**
+
+- Um escopo sem `callers` ou sem `tenant` impede a subida de todo serviço, e não entra no catálogo do Kagi. A política montada em código, para quem não tem contrato OpenAPI, segue as mesmas regras.
+- Um token sem `kumi_caller` é recusado em todo lugar.
+- `platform_only` não é mais uma marca do contrato. O Kagi ainda o usa como nome derivado de `callers`, nas regras de profile e na resposta de `GET /v1/scopes`.
+
+**O que continua aberto:**
+
+- **Autenticação da mensageria e da telemetria** (seção 8 e decisão 5), antes do primeiro cliente em produção.
+- **Os dois operadores reais** da produção, na configuração da instalação.
+- **O status `access-review` como obrigatório** na `develop` do `kumi-api-docs`. O status já aparece no PR; torná-lo obrigatório é uma regra do repositório, pronta em `tools/scripts/protect-branches.sh` com `ACCESS_REVIEW=1`. Ela também encerra o push direto nessa branch.
+- **A latência do Kura sob carga** com a regra nova, ainda não medida.
+- **O e2e com dois operadores e com o email de recuperação.** As regras têm teste de integração no Kagi; o caminho inteiro no navegador, não.
+
 **A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. A prova por chave entra no Kagi antes de entrar no Kanri. Entre as duas subidas, os tenants novos esperam em `provisioning`. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
 
 ## Rejeitado
@@ -245,13 +266,18 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - **Melhor:** a pergunta "quem pode chamar isto?" tem uma resposta, no contrato, e a mesma linha vale para conceder, autorizar, testar e mostrar.
 - **Quebra para o cliente:** os escopos que mudam como as pessoas entram ficam só para pessoas. O editor de apps explica o motivo.
 - **Para a Kumi:** rota de operador é sempre de uma pessoa, nunca de um app, nem para ler. O inventário não achou automação que dependa disso.
-- **O SaaS passa a depender de email** para um cliente entrar. Sem servidor configurado, o convite é recusado com erro claro. O ambiente de dev precisa de um servidor de email de teste.
-- **Escolher o escopo certo para uma rota continua sendo revisão humana.** A matriz no PR existe para isso.
-- **A `kumi-auth` passa a decidir por todos.** Ela pede o teste mais rigoroso. Em troca, somem as cópias da mesma decisão em cada serviço.
+- **O SaaS depende de email** para um cliente entrar. Sem servidor configurado, o convite é recusado com erro claro. O ambiente de dev precisa de um servidor de email de teste.
+- **A Kumi precisa de dois operadores** para convidar o primeiro admin de um cliente e para dar acesso de operador. Só `local` e `dev` podem dispensar o segundo.
+- **Escolher o escopo certo para uma rota continua sendo revisão humana.** A matriz versionada ao lado do contrato e a comparação do `openapi-publish` mostram o que mudou; decidir é de quem revisa.
+- **A `kumi-auth` decide por todos.** Ela pede o teste mais rigoroso. Em troca, saíram as cópias da mesma decisão em cada serviço. O que ainda lê o tipo do chamador fora dela está na lista de exceções do teste de cada serviço, com o motivo.
+- **Mudar o padrão mexe em todo serviço.** Uma regra nova na `kumi-auth` só vale quando cada serviço sobe a versão dela.
 
 ## Como verificar
 
 - Tirar `callers` de um escopo do Kura: o serviço não sobe e o CI falha.
+- Subir o Kagi com `KAGI_SECOND_OPERATOR=off` e sem `DEPLOYMENT_ENV`: ele não sobe.
+- No console de um cliente, chamar pelo proxy uma operação só de operador: 404 `MADO-0004`.
+- Dar um chamador novo a um escopo: o PR de docs leva a etiqueta `access-widened` e o status `access-review` fica pendente até a aprovação.
 - Declarar `customers` com `grants: credential`: não sobe.
 - A matriz gerada passa em cada serviço, nas duas instalações: toda combinação fora da lista recebe a recusa prevista, com o registro na trilha certa.
 - Convidar o primeiro admin: a resposta e a trilha não têm senha nem link. Depois do primeiro acesso, por senha ou SSO: 409.
