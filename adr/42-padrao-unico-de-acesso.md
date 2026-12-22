@@ -181,7 +181,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 | 1 | libs | Campos novos, regras 1 a 6, `x-kumi-open`, matriz gerada no `authtest`. Contrato sem os campos novos segue no modo antigo | M | Baixo |
 | 2 (feita) | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
 | 3 (feita) | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
-| 4 | kura, nagare, kiroku | Declaram os escopos; medir a latência no Kura | S cada | Baixo |
+| 4 (feita) | kura, nagare, kiroku | Declaram os escopos | S cada | Baixo |
 | 5 | kagi, kanri, mado | Segundo operador e contato de recuperação (seção 5) | L | **Alto:** muda como um cliente entra |
 | 6 | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
 | 7 | libs | Sai o modo antigo: contrato sem os campos não sobe em lugar nenhum | S | Médio |
@@ -197,7 +197,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 **O que a fase 2 deixou valendo:**
 
 - Todo access token leva `kumi_caller`, e `KUMI_INSTALLATION` é obrigatória para o Kagi subir.
-- Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele. Um produto que ainda não declara os campos segue no modo antigo.
+- Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele.
 - Os escopos divididos: `kagi:tenants:apply` e `kagi:domains:release` no lugar de `kagi:tenants:write`, e `kagi:tenants:invite` no lugar de `kagi:tenants:onboard`. Uma migração na subida do Kagi refez as concessões gravadas.
 - O convite por email (seção 5, itens 1 e 2) já vale. O segundo operador e o contato de recuperação ficam na fase 5.
 
@@ -207,6 +207,13 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - `KUMI_INSTALLATION` é obrigatória também para o Kanri. Em `byoc`, ele não tem as rotas `customers` nem chama o Kagi.
 - O Kanri entra no Kagi só com a própria chave, o anel `kanri-client`, e pede o escopo `kagi:tenants:apply` pelo nome. A parte pública sai em `/.well-known/jwks.json`, dentro do cluster, e o Kagi a lê de `KAGI_SERVICES`. O segredo partilhado saiu dos dois lados.
 - Nenhum dos dois espera pelo outro para subir. O Kanri tenta de novo até o Kagi aceitar.
+
+**O que a fase 4 deixou valendo:**
+
+- Todo produto declara `callers` e `tenant`. No Kura, no Nagare e no Kiroku todo escopo é `own` e aceita uma pessoa ou um app do tenant do token, nunca um serviço. Um operador entra ali como pessoa do tenant dele. As marcas não mudaram, e nenhuma concessão gravada saiu.
+- Nenhum escopo dos três tem `grants`. O segredo de uma assinatura do Nagare assina as entregas para o cliente e não abre nada na Kumi, e a exportação do Kiroku sai pela própria rota, com o token.
+- O Kiroku grava o tipo do ator de um acesso pelo `kumi_caller` do token.
+- No Kura, a regra custa uma comparação em memória por requisição, sem consulta, trava nem alocação. Isso foi conferido no código; a latência sob carga ainda não foi medida.
 
 **A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. A prova por chave entra no Kagi antes de entrar no Kanri. Entre as duas subidas, os tenants novos esperam em `provisioning`. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
 
