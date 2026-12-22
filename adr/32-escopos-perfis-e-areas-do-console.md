@@ -6,6 +6,7 @@
 - **Ajusta:** `24` seção 7 (a lista de step-up sai do código do Mado e vem do catálogo) e seção 8 (o texto cita `kanri:self:read`; o escopo é `kanri:tenant:read`); `25` seção 5 (a exceção de `kiroku:exports:write` e `kiroku:settings:write`); `26` (a regra contra escalada passa a valer para os escopos de produto, e os profiles de sistema passam a ser regras sobre o catálogo).
 - **Não muda:** o token, a emissão, o gate de produto contratado em cada produto (`KUMI-0003`), o proxy genérico do Mado.
 - **Ajustado por:** `40` (a marca `step_up` vale na API; nova marca `fresh_mfa`), `41` (página de extensões) e `42` (cada escopo declara `callers` e `tenant`, no lugar da marca `platform_only`; a regra contra escalada cresce).
+- **Emenda (2026-12-22, ADR 42):** `kagi:tenants:write` virou `kagi:tenants:apply` (o Kanri aplica o estado) e `kagi:domains:release` (um operador libera um domínio), `kagi:tenants:onboard` virou `kagi:tenants:invite` e `kagi:branding:read` saiu do catálogo, porque nenhuma rota o pedia. No Kagi, `kagi:users:mfa`, `kagi:idps:write`, `kagi:messaging:write`, `kagi:tenants:invite` e `kagi:domains:release` pedem `fresh_mfa`.
 
 ## Contexto
 

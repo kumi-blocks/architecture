@@ -4,6 +4,7 @@
 - **Data:** 2026-12-18
 - **Base:** ADRs 03, 14, 21 e 24 (seção 13.4); achados do uso local do console (ADR 24, seção 13).
 - **Ajusta:** `24` seção 13.4 e a tabela de dependências.
+- **Emenda (2026-12-22, ADR 42):** `kagi:tenants:write` virou `kagi:tenants:apply` (o Kanri aplica o estado) e `kagi:domains:release` (um operador libera um domínio), e `kagi:tenants:onboard` virou `kagi:tenants:invite`. A checagem da concessão olha também quem pode usar o escopo (regras 7 a 10 do `42`).
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 
 ## Contexto

@@ -4,8 +4,9 @@
 - **Data:** 2026-12-18
 - **Base:** ADRs 03 (D8), 16, 21, 24 (seções 2, 7, 12 e 13.6) e 25; achados do uso local do console (ADR 24, seção 13).
 - **Emenda (2026-12-22):** a rota `POST /v1/tenants/{id}/admin-apps` foi removida do Kagi. Onde o texto abaixo a cita como existente, vale esta emenda.
-- **Emenda (2026-12-22, fase 0 da ADR 42):** o onboarding (criar, reemitir e cancelar) vale só até alguém concluir um login no tenant, por senha ou por SSO. Depois disso o Kagi responde 409 (`KAGI-0047`, `tenant_entered`), e a primeira entrada fica gravada de vez em `tenants.entered_at`. Até lá, o operador ainda vê a senha temporária. Onde o texto abaixo diz outra coisa, vale esta emenda.
-- **Ajustado por:** `42` seção 5 (convite por email, segundo operador e contato de recuperação).
+- **Emenda (2026-12-22, fase 0 da ADR 42):** o onboarding (criar, reemitir e cancelar) vale só até alguém concluir um login no tenant, por senha ou por SSO. Depois disso o Kagi responde 409 (`KAGI-0047`, `tenant_entered`), e a primeira entrada fica gravada de vez em `tenants.entered_at`. Onde o texto abaixo diz outra coisa, vale esta emenda.
+- **Emenda (2026-12-22, fase 2 da ADR 42):** o convite por email substitui o ponto B inteiro. As rotas são `/v1/tenants/{tenant_id}/invitations`, com o escopo `kagi:tenants:invite`, só para uma pessoa da plataforma com o segundo fator recente. O convidado é sempre `tenant-admin` e escolhe a senha pelo link, e o operador não vê link nem senha. As rotas `onboarding/people`, a senha temporária dada pela plataforma e o escopo `kagi:tenants:onboard` saíram do Kagi, e `kagi:tenants:write` foi dividido. A credencial inicial de uma pessoa criada pelo próprio tenant (ponto A) continua valendo.
+- **Ajustado por:** `42` seção 5 (convite por email, já valendo; segundo operador e contato de recuperação, ainda não).
 - **Ajusta:** `24` seção 13.6 e a tabela de dependências.
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 

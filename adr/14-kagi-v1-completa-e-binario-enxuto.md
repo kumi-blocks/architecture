@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Depende de:** `03` (segurança do token), `05`, `06` (o Kagi é o fork), `09` (Kanri chama a `/v1` do Kagi), `10` (documentação de API: huma, code-first)
 - **Código:** `kumi-blocks/kagi`, branch `kum-120-kagi-v1`
+- **Emenda (2026-12-22, ADR 42):** `kagi:branding:read` saiu do catálogo, porque nenhuma rota o pedia. Ler a marca pede só um token do tenant.
 
 ## Contexto
 

@@ -5,6 +5,7 @@
 - **Base:** ADRs 03 (D8), 14, 16 (D2 a D4), 19, 24, 27, 28 e 29; o estudo da plataforma da Lerian (Access Manager: login único, MFA de login, comportamento de tenant na Lerian Cloud, opções de login do Console; referência de `POST /v1/login/oauth/access_token`, `POST /v1/sso/discover`, `/v1/login/mfa/*`, refresh, logout e SSO); a decisão do dono do produto de 2026-12-18.
 - **Substitui:** `28` inteira (apelido do tenant, `/t/<apelido>` e "encontre sua organização").
 - **Ajusta:** `24` seções 2, 4, 6, 7, 9, 11, 13.5 e 14; `19` (as páginas hospedadas do Kagi deixam de ser o login do console); `29` (email obrigatório para quem entra no console; o convite leva a URL do console, sem `/t/<id>`).
+- **Emenda (2026-12-22, ADR 42):** o primeiro admin de um tenant entra por um convite por email (`POST /v1/tenants/{tenant_id}/invitations`), sem senha temporária. Onde o texto abaixo fala do convite da plataforma ou de `onboarding/people`, vale esta emenda.
 - **Corrige:** a força "venda isolada" das ADRs 28 e 29. O Kagi, o Kanri e o Mado são serviços de plataforma; só os produtos financeiros (Kura, Nagare, ...) são vendidos à parte. O Kagi não precisa de login próprio para quem não usa o console.
 
 ## Contexto

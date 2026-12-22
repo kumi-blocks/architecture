@@ -4,6 +4,7 @@
 - **Data:** 2026-12-18
 - **Base:** ADRs 19 e 24 (seções 6 e 13.5); achados do uso local do console (ADR 24, seção 13).
 - **Ajusta:** `24` seções 6 e 13.5.
+- **Emenda (2026-12-22, ADR 42):** `kagi:tenants:write` e `kagi:branding:read`, citados abaixo, não existem mais.
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 
 ## Contexto

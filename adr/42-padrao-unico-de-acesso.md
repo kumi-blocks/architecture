@@ -117,7 +117,7 @@ Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviç
 
 ### 5. O primeiro admin, e o admin perdido
 
-**O que já vale.** A plataforma cria, reemite e cancela o onboarding só **enquanto ninguém entrou** naquele tenant, por senha ou por SSO. O Kagi grava a primeira entrada uma vez, e ela não se apaga, mesmo que a pessoa seja desativada ou removida. Dali em diante a resposta é 409 (`KAGI-0047`). Quem entrou por SSO conta como ativado.
+**O que já vale.** Os itens 1 e 2 abaixo. A plataforma convida, reenvia e cancela o convite só **enquanto ninguém entrou** naquele tenant, por senha ou por SSO. O Kagi grava a primeira entrada uma vez, e ela não se apaga, mesmo que a pessoa seja desativada ou removida. Dali em diante a resposta é 409 (`KAGI-0047`). Quem entrou por SSO conta como ativado.
 
 **O que este ADR decide para o convite:**
 
@@ -179,10 +179,10 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 |---|---|---|---|---|
 | 0 (feita) | kagi, libs, kiroku, kura | O que não esperava o padrão (abaixo) | S | Baixo |
 | 1 | libs | Campos novos, regras 1 a 6, `x-kumi-open`, matriz gerada no `authtest`. Contrato sem os campos novos segue no modo antigo | M | Baixo |
-| 2 | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
+| 2 (feita) | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
 | 3 | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
 | 4 | kura, nagare, kiroku | Declaram os escopos; medir a latência no Kura | S cada | Baixo |
-| 5 | kagi, kanri, mado | Convite por email, segundo operador e contato de recuperação (seção 5) | L | **Alto:** muda como um cliente entra |
+| 5 | kagi, kanri, mado | Segundo operador e contato de recuperação (seção 5) | L | **Alto:** muda como um cliente entra |
 | 6 | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
 | 7 | libs | Sai o modo antigo: contrato sem os campos não sobe em lugar nenhum | S | Médio |
 
@@ -193,6 +193,14 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - O Kagi só lê a credencial de quem chama no cabeçalho `Authorization`, e ela vale só para aquela requisição. A senha de uma pessoa só é conferida nas rotas de login da `/v1`, com os limites e a trilha delas.
 - O registro de acesso tem formato limitado, e o que não pode ser gravado vai para a DLQ (seção 6).
 - O agendador do Kura não lança para um tenant suspenso ou fechado (ADR 21).
+
+**O que a fase 2 deixou valendo:**
+
+- Todo access token leva `kumi_caller`, e `KUMI_INSTALLATION` é obrigatória para o Kagi subir.
+- Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele. Os outros produtos seguem no modo antigo.
+- Os escopos divididos: `kagi:tenants:apply` e `kagi:domains:release` no lugar de `kagi:tenants:write`, e `kagi:tenants:invite` no lugar de `kagi:tenants:onboard`. Uma migração na subida do Kagi refez as concessões gravadas.
+- O Kanri pede o token sem nomear escopo, e recebe o que o app dele tem.
+- O convite por email (seção 5, itens 1 e 2) já vale. O segundo operador e o contato de recuperação ficam na fase 5.
 
 **A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. O Kanri troca de prova sem parada: o Kagi aceita as duas durante a virada. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
 

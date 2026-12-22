@@ -73,7 +73,7 @@ Os usuários criados pelo Kagi nunca são administradores no Casdoor, então as 
 |---|---|
 | criar organização | provisionamento do Hashira (`hashira.provisioning.v1`); suspensão e reativação por `hashira.tenant.v1` |
 | criar aplicação M2M | `POST /v1/apps`, escopos em `PUT /v1/apps/{id}/scopes` |
-| primeiro admin de um tenant | onboarding pela plataforma (`POST /v1/tenants/{id}/onboarding/people`, ADR 29); a pessoa cria os apps do tenant em `POST /v1/apps` |
+| primeiro admin de um tenant | convite por email, mandado por um operador (`POST /v1/tenants/{id}/invitations`, ADR 42); a pessoa cria os apps do tenant em `POST /v1/apps` |
 | aplicação do console (`authorization_code`) | criada pelo provisionamento, com `KAGI_CONSOLE_REDIRECT_URIS` |
 | usuários: criar, acesso, desbloquear, desativar, resetar MFA | `/v1/users/*` |
 | provider e federação com o IdP do cliente | `/v1/identity-providers` |
@@ -103,7 +103,7 @@ O fork deixou de ser só o IdP com patches: o Kagi roda dentro dele e usa o Casd
 
 0. As `/api/*` administrativas, `/organizations` e `/swagger` respondem 404, e a descoberta OIDC responde 200. O admin de bootstrap aparece em `GET /v1/users` do tenant de plataforma.
 1. O Hashira provisiona um tenant pelo tópico `hashira.provisioning.v1`, e o Kagi responde `completed`.
-2. Um operador com segundo fator cria o primeiro admin do tenant pelo onboarding (ADR 29). A pessoa troca a senha temporária, cadastra o segundo fator e cria um app do tenant, que cria um app M2M com o escopo `kura:ledgers:read`.
+2. Um operador com segundo fator recente convida o primeiro admin do tenant (ADR 42). A pessoa escolhe a senha pelo link do email, cadastra o segundo fator e cria um app do tenant, que cria um app M2M com o escopo `kura:ledgers:read`.
 3. O app M2M recebe um token `client_credentials`.
 4. A `kumi-auth` aceita esse token lendo `/.well-known/access-token-jwks`, com o `tid` do tenant e o escopo.
 5. Um IdP OIDC federado é criado e listado pela `/v1/identity-providers`.

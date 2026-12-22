@@ -195,7 +195,7 @@ Se alguma falha, a resposta é `sign_in_failed` e a trilha do tenant leva o moti
 
 ### Decisão 3: A agora; B só se o dono pedir (pergunta 1)
 
-- `POST /v1/users` e o onboarding da plataforma aceitam `"initial_credential": "sso"`. A pessoa nasce **sem senha utilizável**, sem senha temporária, com `initial_credentials.channel = 'sso'`. A resposta não traz credencial, e o convite mostra a URL do console e o email. O primeiro login por SSO conclui a credencial inicial.
+- `POST /v1/users` aceita `"initial_credential": "sso"`. A pessoa nasce **sem senha utilizável**, sem senha temporária, com `initial_credentials.channel = 'sso'`. A resposta não traz credencial, e o convite mostra a URL do console e o email. O primeiro login por SSO conclui a credencial inicial.
 - `sso` só é aceito com provedor ligado ao console e email num domínio verificado do tenant; fora disso, `422`.
 - Se B entrar depois: um campo `sso_jit_profile` na política, que o admin salva sob a regra contra escalada (só um profile cujos escopos ele tem), nunca `tenant-admin`, e a trilha `user.created` com ator `sso`. O vínculo segue as regras do ponto 2.
 
