@@ -5,6 +5,8 @@
 - **Base:** ADR 10 (documentação de API code-first com huma), ADR 12 (piloto no Nagare), ADR 04 (rate limit e licença), ADR 02 (ordem fixa no produto), ADR 16 (DPoP e MFA nos escopos de dinheiro)
 - **Completa:** o ADR 12 na seção "Para o card do Kura"
 
+> **Atualização (2026-12-22):** toda escrita que recebe `Idempotency-Key` guarda e repete a resposta, com a regra das rotas de dinheiro, na mesma transação da escrita (`internal/idempotency`). Fora do dinheiro a chave é opcional, porque o que é único (nome, código, documento, `alias`, `external_id`) já barra a segunda criação. Voltam ao contrato dessas rotas o `Idempotent-Replayed`, o `KUMI-0008` e o `KUMI-0009`. De titular só o id fica guardado: a repetição devolve o titular como está agora, para nome e documento existirem num lugar só. O worker `holds` apaga as chaves vencidas. O `409` `KUMI-0006`, que tinha três sentidos, fica só para concorrência; valor único já usado é `KURA-0025` e leitura atrás de `min_version` é `KURA-0026`.
+
 ## Contexto
 
 O ADR 12 fez o piloto no Nagare (11 operações) e deixou ajustes de lib e decisões para o Kura. O Kura antes desta mudança:
