@@ -83,8 +83,7 @@ Os usuários criados pelo Kagi nunca são administradores no Casdoor, então as 
 **Bootstrap sem a interface do Casdoor:**
 
 - O tenant de plataforma vem de `TENANCY_TENANT_ID` e é provisionado na subida.
-- O app admin da plataforma usa o segredo de `KAGI_PLATFORM_ADMIN_SECRET`.
-- O primeiro admin humano vem de `KAGI_BOOTSTRAP_ADMIN_USERNAME`, `KAGI_BOOTSTRAP_ADMIN_EMAIL` e `KAGI_BOOTSTRAP_ADMIN_PASSWORD`, com os perfis `tenant-admin` e `platform-operator`. Ele é criado na subida se não existir; se já existir, fica como está. Os três vêm juntos: com um só, o fork não sobe.
+- O primeiro admin humano vem de `KAGI_BOOTSTRAP_ADMIN_USERNAME`, `KAGI_BOOTSTRAP_ADMIN_EMAIL` e `KAGI_BOOTSTRAP_ADMIN_PASSWORD`, com os perfis `tenant-admin` e `platform-operator`. Ele é criado na subida se não existir; se já existir, fica como está. Os três vêm juntos: com um só, o fork não sobe. O segundo operador vem de `KAGI_BOOTSTRAP_SECOND_OPERATOR_*`, do mesmo jeito (ADR 42, seção 5).
 - Os outros tenants vêm do Hashira.
 - O `built-in/admin` do Casdoor fica sem senha e sem tela para defini-la.
 
@@ -93,10 +92,10 @@ Os usuários criados pelo Kagi nunca são administradores no Casdoor, então as 
 O fork deixou de ser só o IdP com patches: o Kagi roda dentro dele e usa o Casdoor por dentro.
 
 - **Adaptador no mesmo processo** (`kagi/identity/adapters/casdoor`): a porta `CasdoorAdmin` chama as funções do `object` (organização, cert, aplicações, usuários, provedores) e o banco do Casdoor direto. Não há HTTP, SDK nem aplicação de administração com segredo. Organização desativada vira `DisableSignin`; app desativado guarda os grants e só muda `DisableSignin`; `tid` e escopos vão em `TokenAttributes`.
-- **Subida no `main.go`** (`kagi/platform/bootstrap`): depois do Casdoor iniciar, o `bootstrap.Start` lê a configuração e **falha fechado** sem `DATABASE_URL`, `KAFKA_BROKERS`, `KAGI_PLATFORM_ADMIN_SECRET` ou `AUTH_ISSUER`, ou com `AUTH_LEEWAY` acima de 5 min. Migra o schema do Kagi (goose, `<schema>_identity`), devolve o handler da `/v1` para a porta do Casdoor e sobe o admin do `kumi-runtime` (`ADMIN_ADDR`, `:8081`). Sobem também os workers: relay do outbox, provisionador do Hashira, ciclo de vida do tenant e rotação. O Kagi parar derruba o processo.
+- **Subida no `main.go`** (`kagi/platform/bootstrap`): depois do Casdoor iniciar, o `bootstrap.Start` lê a configuração e **falha fechado** sem `DATABASE_URL`, `KAFKA_BROKERS` ou `AUTH_ISSUER`, ou com `AUTH_LEEWAY` acima de 5 min. Migra o schema do Kagi (goose, `<schema>_identity`), devolve o handler da `/v1` para a porta do Casdoor e sobe o admin do `kumi-runtime` (`ADMIN_ADDR`, `:8081`). Sobem também os workers: relay do outbox, provisionador do Hashira, ciclo de vida do tenant e rotação. O Kagi parar derruba o processo.
 - **JWKS lido no processo:** a API `/v1` verifica os tokens com a `kumi-auth`, mas lê as chaves do access token direto do `object` (`GetKumiAccessTokenJsonWebKeySet`), sem ida à rede. Os watchers de revogação e de rotação são os mesmos dos produtos.
 - **Uma porta de chaves só:** a rotação do Kagi usa o mesmo `kumi-keys` que o Casdoor abriu (`kumi.ReadSigner`), com a mesma configuração `KEYS_*`, e cria o cert `cert-kumi` quando ele falta.
-- **App admin da plataforma:** o tenant de plataforma ganha o app `admin` com o segredo de `KAGI_PLATFORM_ADMIN_SECRET` e os perfis `tenant-admin` e `platform-operator`. Ele não cria app em outro tenant: a rota `POST /v1/tenants/{id}/admin-apps` foi removida em 2026-12-22, e o primeiro admin de um cliente vem do onboarding (ADR 29).
+- **Sem app admin de uso geral:** o provisionamento cria só o console de cada tenant (ADR 42, decisão 4). Na subida, o Kagi apaga o app `admin` que criava antes. O primeiro admin de um cliente vem do convite, e é ele quem cria os apps.
 - **`/.well-known/access-token-jwks` público:** a rota entrou na política do casbin do Casdoor. Sem isso o filtro de autorização respondia "Unauthorized operation" a quem não tinha sessão.
 
 **Prova de ponta a ponta** (`kagi/e2e`, tag `integration`, Postgres e Redpanda por Testcontainers, o binário do fork como subprocesso, tudo por uma origem só):

@@ -85,7 +85,7 @@ Claim novo `kumi_caller`: `person`, `operator`, `app` ou `service:<nome>`, calcu
 
 **Rotação:** o anel publica a chave nova ao lado da antiga, passa a assinar com ela e retira a antiga depois da validade da asserção mais o cache do JWKS. Não há troca combinada entre dois lados. Se uma chave vazar, retira-se a chave e revoga-se o `client_id` em `kagi.access.v1`. Tirar um serviço da lista desativa o app dele.
 
-**Apps administrativos de uso geral não fazem parte do padrão.** Todo app tem dono: ou uma pessoa do tenant o criou, com os escopos que escolheu, ou é de um serviço, com chave própria. O primeiro operador da instalação vem da configuração (`KAGI_BOOTSTRAP_ADMIN_*`).
+**Apps administrativos de uso geral não fazem parte do padrão.** Todo app tem dono: ou uma pessoa do tenant o criou, com os escopos que escolheu, ou é de um serviço, com chave própria. Os dois primeiros operadores da instalação vêm da configuração (`KAGI_BOOTSTRAP_ADMIN_*` e `KAGI_BOOTSTRAP_SECOND_OPERATOR_*`).
 
 O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fora: exigiria confiar no emissor de cada cluster e não funciona no ambiente local. Um jeito só.
 
@@ -117,7 +117,7 @@ Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviç
 
 ### 5. O primeiro admin, e o admin perdido
 
-**O que já vale.** Os itens 1 e 2 abaixo. A plataforma convida, reenvia e cancela o convite só **enquanto ninguém entrou** naquele tenant, por senha ou por SSO. O Kagi grava a primeira entrada uma vez, e ela não se apaga, mesmo que a pessoa seja desativada ou removida. Dali em diante a resposta é 409 (`KAGI-0047`). Quem entrou por SSO conta como ativado.
+**O que já vale.** Os quatro itens abaixo e a recuperação pelo contato. A plataforma convida, reenvia e cancela o convite só **enquanto ninguém entrou** naquele tenant, por senha ou por SSO. O Kagi grava a primeira entrada uma vez, e ela não se apaga, mesmo que a pessoa seja desativada ou removida. Dali em diante a resposta é 409 (`KAGI-0047`). Quem entrou por SSO conta como ativado.
 
 **O que este ADR decide para o convite:**
 
@@ -128,9 +128,13 @@ Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviç
 
 **Admin perdido.** O `tenant-admin` cadastra antes um contato de recuperação, com `fresh_mfa`. O operador só dispara o convite para esse contato, sem ver nem mudar o endereço. Todos os admins são avisados, e o link só vale depois de 72 h, prazo em que qualquer admin cancela. Sem contato, não há caminho pela Kumi. O primeiro acesso ao console pede esse contato ou um segundo admin.
 
+**Depois de recuperado.** O contato vira o admin, com senha e segundo fator novos, também num tenant que exige SSO: ele entra por senha, como acesso de emergência. O acesso dos admins de antes é desligado, com aviso, e o novo admin religa quem deve continuar. O contato usado sai, e o console pede outro. Trocar ou remover o contato avisa o anterior e os admins. Isso, como suspender ou fechar o tenant, encerra a recuperação em andamento.
+
+**O segundo operador.** Vale para o convite do primeiro admin e para todo escopo que só um operador pode ter, venha de onde vier. Quem pediu não confirma, nem a própria pessoa, e o pedido vence em 24 h. A regra está no cálculo dos escopos de cada pessoa: o que ninguém confirmou não entra no token. Os dois primeiros operadores vêm da configuração, que é também a saída quando não há quem confirme. `KAGI_SECOND_OPERATOR=off` dispensa o segundo, e o Kagi só o aceita com `DEPLOYMENT_ENV` `local` ou `dev`. Ele avisa no log e no console, e a trilha marca o que alguém confirmou sozinho.
+
 **O limite.** Dizer quem é o dono de um tenant novo é palavra da Kumi. Nenhuma regra de rota substitui essa conferência: ela é controle humano, com registro, e por isso pede duas pessoas.
 
-No BYOC, o primeiro admin vem da configuração (`KAGI_BOOTSTRAP_ADMIN_*`), do próprio cliente.
+No BYOC, o primeiro admin vem da configuração (`KAGI_BOOTSTRAP_ADMIN_*`), do próprio cliente. As rotas de recuperação da plataforma não existem ali: quem perde os admins põe um `KAGI_BOOTSTRAP_ADMIN_USERNAME` novo e reinicia o Kagi.
 
 ### 6. Onde se aplica e como se testa
 
@@ -182,7 +186,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 | 2 (feita) | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
 | 3 (feita) | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
 | 4 (feita) | kura, nagare, kiroku | Declaram os escopos | S cada | Baixo |
-| 5 | kagi, kanri, mado | Segundo operador e contato de recuperação (seção 5) | L | **Alto:** muda como um cliente entra |
+| 5 (feita) | kagi, mado | Segundo operador, contato de recuperação (seção 5) e a saída do app administrativo de uso geral | L | **Alto:** muda como um cliente entra |
 | 6 | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
 | 7 | libs | Sai o modo antigo: contrato sem os campos não sobe em lugar nenhum | S | Médio |
 
@@ -199,7 +203,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - Todo access token leva `kumi_caller`, e `KUMI_INSTALLATION` é obrigatória para o Kagi subir.
 - Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele.
 - Os escopos divididos: `kagi:tenants:apply` e `kagi:domains:release` no lugar de `kagi:tenants:write`, e `kagi:tenants:invite` no lugar de `kagi:tenants:onboard`. Uma migração na subida do Kagi refez as concessões gravadas.
-- O convite por email (seção 5, itens 1 e 2) já vale. O segundo operador e o contato de recuperação ficam na fase 5.
+- O convite por email (seção 5, itens 1 e 2) já vale.
 
 **O que a fase 3 deixou valendo:**
 
@@ -214,6 +218,13 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - Nenhum escopo dos três tem `grants`. O segredo de uma assinatura do Nagare assina as entregas para o cliente e não abre nada na Kumi, e a exportação do Kiroku sai pela própria rota, com o token.
 - O Kiroku grava o tipo do ator de um acesso pelo `kumi_caller` do token.
 - No Kura, a regra custa uma comparação em memória por requisição, sem consulta, trava nem alocação. Isso foi conferido no código; a latência sob carga ainda não foi medida.
+
+**O que a fase 5 deixou valendo:**
+
+- O convite do primeiro admin e o acesso de operador esperam um segundo operador (seção 5). O fechamento de um tenant já era assim, no Kanri.
+- O contato de recuperação, com os escopos `kagi:recovery:read` e `kagi:recovery:write` para o cliente e `kagi:tenants:recover` para o operador. A resposta ao operador só diz se existe contato.
+- O console mostra, no primeiro acesso, quem mais administra a organização, e pede um contato ou um segundo admin enquanto falta.
+- O Kagi não cria mais o app `admin` em nenhum tenant, e apaga na subida os que existiam. `KAGI_PLATFORM_ADMIN_SECRET` saiu.
 
 **A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. A prova por chave entra no Kagi antes de entrar no Kanri. Entre as duas subidas, os tenants novos esperam em `provisioning`. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
 
@@ -244,6 +255,8 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 - Declarar `customers` com `grants: credential`: não sobe.
 - A matriz gerada passa em cada serviço, nas duas instalações: toda combinação fora da lista recebe a recusa prevista, com o registro na trilha certa.
 - Convidar o primeiro admin: a resposta e a trilha não têm senha nem link. Depois do primeiro acesso, por senha ou SSO: 409.
+- Dar o profile de operador a alguém: o token da pessoa não tem escopo de operador até outro operador confirmar.
+- Iniciar a recuperação de um tenant: o link é recusado antes de 72 h e depois de um admin cancelar.
 - Trocar a chave do Kanri com o tráfego correndo: nenhuma chamada falha, e a chave velha é recusada depois do prazo.
 - Subir o Kagi com `KUMI_INSTALLATION=byoc`: as rotas `customers` respondem 404.
 - Depois da migração, nenhum token sai com escopo fora de `callers`.

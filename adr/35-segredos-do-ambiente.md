@@ -14,8 +14,7 @@
 |---|---|---|
 | Senha de cada role do Postgres (dono, app, jobs, e o `kagi_engine`) | os seis serviços e o `kumi-provision` | texto; entra na URL, então só hexadecimal |
 | Superusuário do Postgres | CloudNativePG e o `kumi-provision` | `kubernetes.io/basic-auth` |
-| `KAGI_PLATFORM_ADMIN_SECRET` | Kagi | texto |
-| Senha do primeiro admin da plataforma | Kagi (`KAGI_BOOTSTRAP_ADMIN_PASSWORD`) | texto |
+| Senha dos dois operadores da configuração | Kagi (`KAGI_BOOTSTRAP_ADMIN_PASSWORD`, `KAGI_BOOTSTRAP_SECOND_OPERATOR_PASSWORD`) | texto |
 | Anéis de assinatura `kumi-access`, `kumi-access-id-token`, `mado-client`, `kanri-client`, `kiroku-checkpoint` | Kagi, Mado, Kanri, Kiroku | EC P-256 em PKCS#8 PEM |
 | Chaves de cifra `kagi-cipher`, `mado-sessions`, `nagare-webhook-secrets` | Kagi, Mado, Nagare | 32 bytes em base64 |
 | Credencial de object storage por serviço | Kagi, Kiroku | par de chaves S3 (só onde não há identidade de workload) |
