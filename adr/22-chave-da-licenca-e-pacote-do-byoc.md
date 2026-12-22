@@ -152,7 +152,7 @@ kumi-license verify -file ./acme-prod/license.jwt [-trusted-keys keys.json]
 ## Para depois
 
 - Chart: Secret `kumi-license`, os dois volumes e `LICENSE_DEPLOYMENT_ID` (card dos charts, junto com o `TENANCY_FEED=file` do ADR 21).
-- Kanri: `POST /v1/licenses` com o pacote do BYOC; aí a rota `registry-file` do ADR 13 seção 9 pode sair.
+- Kanri: `POST /v1/licenses` com o pacote do BYOC; aí a rota `registry-file` do ADR 13 seção 9 pode sair. **Nota (2026-12-22):** o `39` tirou a rota `registry-file`: o `tenants.json` sai no pacote da licença, junto com o `license.jwt`.
 - OpenBao com o Transit e a importação da chave (fase 2).
 
 ## Como verificar
