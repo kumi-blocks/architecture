@@ -89,7 +89,7 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 3. O ledger não muda: os lançamentos do Kura são imutáveis por conta própria.
 4. O `audit_log` do Kagi **não** é removido, ao contrário do que o ADR 23 previa. Com o Kiroku desligado, é o único registro de mudanças de acesso.
 
-**Risco em aberto:** pelo onboarding, um operador com segundo fator pode criar um `tenant-admin` a qualquer momento, não só o primeiro, e vê a senha temporária (ADR 29). Até a pessoa trocar a senha, ele poderia entrar como ela e desligar a trilha. O que fazer com isso será decidido no ADR 42. O onboarding e a desativação ficam nas duas trilhas, a do cliente e a da Kumi.
+**Onboarding (2026-12-22):** a plataforma só cria, reemite e cancela pessoas num tenant até alguém entrar nele, por senha ou por SSO; depois o Kagi responde 409 (`KAGI-0047`, ADR 29). O onboarding e a desativação ficam nas duas trilhas, a do cliente e a da Kumi.
 
 **Dever legal:** clientes regulados podem ter obrigação de manter trilha. Não verificamos o texto de nenhuma norma; isso é para o jurídico.
 
