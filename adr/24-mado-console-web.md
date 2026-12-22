@@ -223,7 +223,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 ### 12. O que o Mado não faz
 
 - Não guarda dado de negócio, nem cache de ledger, nem preferências de tela (essas ficam no `localStorage`).
-- Não personifica usuário, nem dá ao operador da Kumi caminho para dado de cliente: a área vem do `tid` e o produto já recusa o token errado (ADR 03, D8; `KANRI-0001`).
+- Não personifica usuário, nem dá ao operador da Kumi caminho para dado de cliente: a área vem do `tid` e o produto já recusa o token errado (ADR 03, D8; ADR 42).
 - Não muda nenhum serviço: é mais um cliente da `/v1`.
 
 ### 13. Ajustes do primeiro uso (aceito em 2026-12-17)

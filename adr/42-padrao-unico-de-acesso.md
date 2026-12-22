@@ -180,7 +180,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 | 0 (feita) | kagi, libs, kiroku, kura | O que não esperava o padrão (abaixo) | S | Baixo |
 | 1 | libs | Campos novos, regras 1 a 6, `x-kumi-open`, matriz gerada no `authtest`. Contrato sem os campos novos segue no modo antigo | M | Baixo |
 | 2 (feita) | kagi | O padrão no emissor: `kumi_caller`, `KUMI_INSTALLATION`, escopos declarados e divididos, concessão e lista de serviços | L | **Alto:** é o emissor |
-| 3 | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
+| 3 (feita) | kanri, kumi-helm, kumi-gitops | Declara os escopos e entra com a chave própria | M | Médio |
 | 4 | kura, nagare, kiroku | Declaram os escopos; medir a latência no Kura | S cada | Baixo |
 | 5 | kagi, kanri, mado | Segundo operador e contato de recuperação (seção 5) | L | **Alto:** muda como um cliente entra |
 | 6 | mado, kumi-api-docs, tools | As telas da seção 7, a matriz publicada e a revisão exigida | M | Baixo |
@@ -197,12 +197,18 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 **O que a fase 2 deixou valendo:**
 
 - Todo access token leva `kumi_caller`, e `KUMI_INSTALLATION` é obrigatória para o Kagi subir.
-- Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele. Os outros produtos seguem no modo antigo.
+- Os escopos do Kagi declaram `callers` e `tenant`, e as regras 1 a 10 valem nele. Um produto que ainda não declara os campos segue no modo antigo.
 - Os escopos divididos: `kagi:tenants:apply` e `kagi:domains:release` no lugar de `kagi:tenants:write`, e `kagi:tenants:invite` no lugar de `kagi:tenants:onboard`. Uma migração na subida do Kagi refez as concessões gravadas.
-- O Kanri pede o token sem nomear escopo, e recebe o que o app dele tem.
 - O convite por email (seção 5, itens 1 e 2) já vale. O segundo operador e o contato de recuperação ficam na fase 5.
 
-**A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. O Kanri troca de prova sem parada: o Kagi aceita as duas durante a virada. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
+**O que a fase 3 deixou valendo:**
+
+- Os escopos do Kanri declaram `callers` e `tenant`. Os de operador só aceitam uma pessoa do tenant da plataforma, e ligar uma extensão só aceita uma pessoa. Na subida, o Kagi tira das concessões gravadas o que a declaração não dá.
+- `KUMI_INSTALLATION` é obrigatória também para o Kanri. Em `byoc`, ele não tem as rotas `customers` nem chama o Kagi.
+- O Kanri entra no Kagi só com a própria chave, o anel `kanri-client`, e pede o escopo `kagi:tenants:apply` pelo nome. A parte pública sai em `/.well-known/jwks.json`, dentro do cluster, e o Kagi a lê de `KAGI_SERVICES`. O segredo partilhado saiu dos dois lados.
+- Nenhum dos dois espera pelo outro para subir. O Kanri tenta de novo até o Kagi aceitar.
+
+**A ordem que importa:** o Kagi emite `kumi_caller` antes de alguém exigi-lo. O token dura 5 min, então a virada é curta. A prova por chave entra no Kagi antes de entrar no Kanri. Entre as duas subidas, os tenants novos esperam em `provisioning`. As concessões gravadas com os nomes antigos são refeitas numa migração do Kagi, na fase 2.
 
 ## Rejeitado
 
