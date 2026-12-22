@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: auditoria geral (proposta de arquitetura)" e a tabela de decisões dele. ADRs 02, 04, 07, 08, 10, 13, 15, 16, 21 e 22.
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
-- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente pode desligar o Kiroku; o `audit_log` do Kagi fica; atos de operador em duas trilhas).
+- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
 
 ## Contexto
@@ -24,7 +24,7 @@ O que o desenho já decidiu e este ADR só registra:
 | Conteúdo | antes e depois dos campos não pessoais, só o nome dos campos pessoais que mudaram, SHA-256 do payload |
 | Operador da Kumi | na trilha do tenant, com papel, identificador, motivo e MFA no registro assinado; o nome só no label apagável (ADR 27); nunca e-mail nem telefone |
 | Retenção | mudanças e negações: 13 meses no Postgres e 5 anos em arquivo; leituras com sucesso: 90 dias, sem arquivo; configurável por tenant |
-| Comercial | incluído com qualquer produto; no SaaS sempre ligado; no BYOC opcional |
+| Comercial | incluído com qualquer produto; no SaaS, o cliente liga e desliga (ADR 41); no BYOC opcional |
 | Trilha na infra do cliente (SaaS) | `kiroku.entry.v1` pelo Nagare, ou pull da API |
 | `audit_log` do Kagi e do Kanri | passo 1 fato no outbox, passo 2 o console lê do Kiroku, passo 3 a tabela sai |
 

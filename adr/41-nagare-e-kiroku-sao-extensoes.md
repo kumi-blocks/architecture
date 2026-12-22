@@ -41,7 +41,9 @@ Hoje, no código:
 
 - **Kagi** recebe no mesmo campo `products` os produtos e as extensões **disponíveis**, não as ligadas. A rota dele não muda. Ligar ou desligar não altera profiles nem escopos.
 - **Mado:** o menu mostra o que está instalado e ligado, mais a trilha enquanto houver dado nela. Contrato e plano passam a listar só produtos; as extensões ganham página própria.
-- **Padrão de um tenant novo:** Kiroku ligado, Nagare desligado (sem assinatura não há o que entregar).
+- **Padrão de um tenant novo no SaaS:** todas as extensões desligadas (`"windows": []`). Quem liga é o cliente, e só o que vai usar. Os tenants que já existem não mudam, e onde não há chave (seções 7 e 8) continua `always_on`.
+  - **O preço:** até o cliente ligar o Kiroku, o que as pessoas e os apps dele fazem não entra na trilha, e esse período não se recupera. Isso inclui o primeiro login e a criação da equipe. Continuam entrando os fatos do Kanri e os atos de operador (seção 6), e o `audit_log` do Kagi guarda as mudanças de acesso. O console avisa na visão geral e na página de extensões.
+- **Catálogo:** `GET /kanri/v1/catalog` (escopo `kanri:plans:read`, só da plataforma) lista os produtos que se vendem e as extensões, pelo nome. É a mesma lista que o Kanri usa para aceitar uma versão de plano, e o editor de planos do Mado monta as opções com ela: um produto novo aparece sem mudar o console. Os nomes de limites e medidores continuam texto livre, porque nenhum produto declara os seus.
 
 ### 2. Quem liga e desliga
 
@@ -95,7 +97,7 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 
 Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de operador em **duas** trilhas, a do tenant e a da plataforma, na mesma transação. O onboarding do Kagi já grava nas duas, mas em transações separadas; passa a usar uma. O tenant da plataforma entra no registro (`kind: platform`), sem produtos e com o Kiroku `always_on`, e a área da plataforma do Mado passa a alcançar o Kiroku, o que a torna legível, com checkpoint, arquivo e retenção. É a trilha da Kumi sobre os atos da Kumi: não abre dado de cliente. A conta de um cliente BYOC no nosso ambiente (`kind: byoc`, ADR 39) funciona igual. Os quatro supervisores do Kura e o do Nagare, que hoje abrem loop para todo tenant do registro, pulam esses dois tipos.
 
-No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas, na mesma transação. O estado que o Kanri aplica por `PUT /v1/tenants/{id}` fica só na trilha do tenant, porque o Kanri já gravou o ato do operador nas duas. Se uma pessoa chama essa rota direto, sem o Kanri, o Kagi grava nas duas.
+No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas, na mesma transação. O estado que o Kanri aplica por `PUT /v1/tenants/{id}` fica só na trilha do tenant, porque o Kanri já gravou o ato do operador nas duas. Só o app do Kanri (`<tenant da plataforma>.kanri`) chama essa rota: o Kagi recusa com 403 uma pessoa ou outro app, mesmo com `kagi:tenants:write`, e grava a recusa na trilha da plataforma. Numa instalação sem o Kanri, a rota recusa todos.
 
 ### 8. BYOC
 
@@ -110,6 +112,7 @@ No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas,
 | Guardar só o estado atual e a data da última mudança | Um atraso ou replay perde eventos devidos ou aceita eventos do intervalo |
 | Pausar e recuperar depois | Só adia a demanda |
 | Apagar os dados ao desligar | Perda irreversível por um clique |
+| Kiroku ligado por padrão em tenant novo | Era o desenho inicial. O dono preferiu que nada rode para um cliente sem ele pedir |
 
 ## Consequências
 
@@ -133,4 +136,4 @@ No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas,
 
 1. O cliente **pode** desligar o Kiroku, com as travas da seção 6. **Nota:** a conferência do jurídico para clientes regulados continua pendente. Se ela exigir, entra uma marca de "obrigatória" no contrato, que não está neste desenho.
 2. Os fatos do Kanri e os atos de operador **continuam entrando** com o Kiroku desligado.
-3. Nagare **desligado** por padrão em tenant novo.
+3. Todas as extensões **desligadas** por padrão em tenant novo do SaaS: o cliente habilita o que usa. Substitui a decisão anterior, do mesmo dia, que deixava o Kiroku ligado.
