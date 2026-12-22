@@ -5,6 +5,7 @@
 - **Depende de:** `02`, `03` (D5, D7, D8, D10, D11), `05` (itens 7, 8 e 9), `06` (o Kagi é o fork), `14` (`/v1/keys`)
 - **Código:** `kumi-blocks/kagi` e `kumi-blocks/libs/kumi-auth`, branch `kum-121-token-security`
 - **Ajustado por:** `40` (`auth_time` mantido no refresh e MFA recente).
+- **Emenda (2026-12-22, ADR 42):** `AUTH_DPOP_ORIGINS` lista todas as origens por onde o serviço é chamado, e não só as públicas. O Mado assina a prova para o endereço que ele chama, então a lista leva também o de `MADO_UPSTREAM_<SERVIÇO>_URL` quando ele é interno. Vale para o Kura, o Nagare, o Kiroku, o Kanri e a `/v1` do Kagi. O Kanri só tem a interna.
 
 ## Contexto
 
@@ -62,7 +63,7 @@ O `03` decidiu DPoP nos escopos de dinheiro, nas duas pontas, e a `aud` restrita
   - token com `cnf.jkt` exige o esquema `DPoP` e um header `DPoP` só (RFC 9449 §7.1); com `Bearer`, 401;
   - token sem `cnf` com o esquema `DPoP`, 401.
 - A prova: `typ` `dpop+jwt`, `alg` ES256, `jwk` pública no cabeçalho (sem parte privada), assinatura válida por ela, thumbprint (RFC 7638) igual ao `cnf.jkt`, `htm` igual ao método, `htu` igual à URL da requisição sem query e fragmento, `ath` igual ao hash do token, `iat` a no máximo 60 s do relógio do produto (`AUTH_DPOP_WINDOW`, teto de 5 min) e `jti` presente.
-- **`htu`:** o caminho é sempre o da requisição. A origem é comparada com `AUTH_DPOP_ORIGINS` (lista de origens públicas, por exemplo `https://api.kumi.example`). Sem a variável, a origem tem de ter o host da requisição (`Host`), em `http` ou `https`. A borda não corta o prefixo (`05`, item 3), então o caminho que o cliente assina é o que o produto vê.
+- **`htu`:** o caminho é sempre o da requisição. A origem é comparada com `AUTH_DPOP_ORIGINS` (lista das origens por onde o serviço é chamado: a pública, por exemplo `https://api.kumi.example`, e a interna que o Mado usa). Sem a variável, a origem tem de ter o host da requisição (`Host`), em `http` ou `https`. A borda não corta o prefixo (`05`, item 3), então o caminho que o cliente assina é o que o produto vê.
 - **Replay:** `jti` guardado por `(jkt, jti)` em memória por réplica, em duas gerações que giram a cada janela. A memória é limitada pelo tráfego da janela e não há varredura. Prova repetida dentro da janela responde 401.
 - **Nonce:** não usado agora, nem no Kagi nem nos produtos.
 - **Rotas de dinheiro:** uma rota cuja permissão está em `MoneyPermissions` exige token vinculado. Sem `cnf`, 401 com `WWW-Authenticate: DPoP error="invalid_token", algs="ES256"`.
@@ -145,7 +146,7 @@ Os testes de unidade cobrem o resto: a regra do `kumi/` (recurso, MFA, dinheiro 
 A ligação nos produtos fica para depois do KUM-53/119, que mexe na mesma montagem. Cada produto (Kura e Nagare) precisa:
 
 1. **Subir a `kumi-auth`** para a versão deste branch. O `NewMiddleware` passa a chamar `VerifyRequest` sozinho e a `RoutePolicy` já marca as permissões de `MoneyPermissions`: nenhuma linha de código muda no produto que usa o middleware.
-2. **Configurar `AUTH_DPOP_ORIGINS`** com as origens públicas (no SaaS, o host da borda; no BYOC, o do gateway do cliente). Sem ela, vale o `Host` da requisição. `AUTH_DPOP_WINDOW` só se precisar mudar os 60 s.
+2. **Configurar `AUTH_DPOP_ORIGINS`** com a origem pública (no SaaS, o host da borda; no BYOC, o do gateway do cliente) e a interna que o Mado usa. Sem ela, vale o `Host` da requisição. `AUTH_DPOP_WINDOW` só se precisar mudar os 60 s.
 3. **Borda:** repassar o header `DPoP` sem mexer e não reescrever o caminho (já é o `05`).
 4. **Contrato (OpenAPI):** anunciar o esquema `DPoP` nas operações de dinheiro e documentar o 401 `insufficient_user_authentication`.
 5. **Kura:** nada além disso; a idempotência (ADR-0007) já cobre a prova repetida em outra réplica.

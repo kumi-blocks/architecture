@@ -5,6 +5,7 @@
 - **Base:** `00-contexto.md`
 - **Afeta:** ADR-0014 (borda Envoy + Torii), ADR-0027 (seções 1, 2, 4 e 11.6), ADR-0030 (seção 3, passthrough do `api`), ADR-0034 (rotas da borda)
 - **Temas vizinhos:** `02-validacao-unica.md`, `03-seguranca-do-token.md`, `04-planos-cotas-licenca.md`
+- **Emenda (2026-12-22, ADR 42):** quem lê o `X-Forwarded-For` é o serviço. `AUTH_TRUSTED_PROXIES` lista os CIDRs ou endereços dos proxies na frente dele: o IP de quem chama é o primeiro valor, da direita para a esquerda, que não é um deles. Sem a lista, ou quando a conexão não vem de um proxy dela, vale o endereço da conexão. A leitura fica na `kumi-auth`, igual em todos os serviços, e o valor continua só para registro e limite, nunca para autorizar.
 
 ## Contexto
 
@@ -152,7 +153,7 @@ A lista detalhada de donos é do tema 02. Este documento só fixa a fronteira: *
 - **TLS:** o cliente termina o TLS onde quiser. Entre o proxy dele e o produto, TLS ou mTLS é decisão de rede do cliente (malha de serviço, por exemplo). O produto não depende disso para autorizar, porque não confia em nada que venha da rede além do token.
 - **Se o gateway do cliente também validar o JWT** (comum em API managers), isso é política dele, sobre o IdP dele. Para nós, o dono continua sendo o produto. Não oferecemos um modo "confiar no gateway do cliente": seria o segundo modo.
 - **Token exchange no gateway do cliente** (troca o token externo por um do IdP dele): funciona sem nada nosso, desde que o token final tenha o formato que o produto aceita. Qual é esse formato no BYOC (só o do Kagi, com o IdP do cliente federado, ou também o perfil `external` do ADR-0024) é a dúvida 1 do `02`, não da borda.
-- **IP do cliente final para o limite por IP e para auditoria:** vem do `X-Forwarded-For` do proxy confiável, configurado no proxy (número de saltos confiáveis). O produto só registra esse IP, nunca autoriza por ele.
+- **IP do cliente final para o limite por IP e para auditoria:** vem do `X-Forwarded-For`, lido pelo serviço só atrás dos proxies de `AUTH_TRUSTED_PROXIES` (emenda no topo). O produto só registra esse IP, nunca autoriza por ele.
 
 #### Código nosso ou configuração
 

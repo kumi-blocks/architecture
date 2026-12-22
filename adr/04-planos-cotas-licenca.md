@@ -4,6 +4,7 @@
 - **Base:** `00-contexto.md`. Alinhado com `01-borda.md`, `02-validacao-unica.md` e `03-seguranca-do-token.md` (ver "Conflitos").
 - **Relacionados:** ADR-0003 (códigos de erro), ADR-0010 (Hashira), ADR-0014 (Torii e rate limit no Valkey), ADR-0021, ADR-0024, ADR-0027 (Kiban, Kanri, licença BYOC, KUM-103).
 - **Ajustado por:** `39` (claims da licença, vínculo com o `tenants.json`) e `41` (Nagare e Kiroku deixam de ser produtos).
+- **Emenda (2026-12-22, ADR 42):** a taxa que vale é a do contrato do tenant, que chega ao serviço no registro do tenant. `RATELIMIT_DEFAULT_*` só vale para o tenant cujo contrato não define `rate`. Com o contrato como limite, o SaaS precisa do Valkey (`RATELIMIT_BACKEND=valkey`): em memória cada réplica tem o seu balde, e o tenant recebe a taxa contratada vezes o número de réplicas. A memória fica para uma réplica só, para o dev e para o BYOC que só quer uma proteção grosseira.
 
 ## Contexto
 

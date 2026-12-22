@@ -6,6 +6,7 @@
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
 - **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas); `42` (o que o registro de acesso leva, e a DLQ do que não pode ser gravado, seção 4).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
+- **Emenda (2026-12-22, ADR 42):** o `client.ip` do registro de acesso e o `client_ip` do fato de auditoria são o mesmo valor, lido pela `kumi-auth` atrás dos proxies de `AUTH_TRUSTED_PROXIES` (ADR 01). O serviço o pega de `auth.ReadClientIP`. No login do console, o IP continua vindo da asserção do Mado (ADR 30).
 
 ## Contexto
 
@@ -62,7 +63,7 @@ Quem publica: o Kagi (as ações do `audit_log`, inclusive as que falharam, na t
 
 - `RoutePolicy` passa a guardar, por rota, o `operationId` e a classe `x-kumi-audit` (só `sensitive` é aceito; outro valor reprova o contrato).
 - `auth.WithAccessAudit(recorder)` faz o middleware relatar cada requisição autenticada depois da resposta (status final, inclusive o 403 do `Gate` e o 429), e o 403 de escopo. O 401 de token inválido não entra na trilha do cliente: sem token verificado não há tenant. Ele continua no log de operação.
-- Pacote `kumi-auth/accessaudit`: `ShouldRecord` decide; o `Recorder` grava **um** registro `slog` com `kumi.audit=access` e os atributos `kumi.access.id` (UUIDv7, a chave de dedup), `kumi.product`, `tid`, `sub`, `client_id`, `jti`, `route` (o `operationId`), `http.method`, `http.route` (o padrão da rota, quando a requisição casou com uma), `url.path` (o caminho pedido, limpo e limitado a 1024 bytes), `http.status`, `error.code`, `client.ip` (o último `X-Forwarded-For`, que a borda acrescenta, ADR 01) e `kumi.access.sensitive`. O trace vai pela ponte OTel do `slog`.
+- Pacote `kumi-auth/accessaudit`: `ShouldRecord` decide; o `Recorder` grava **um** registro `slog` com `kumi.audit=access` e os atributos `kumi.access.id` (UUIDv7, a chave de dedup), `kumi.product`, `tid`, `sub`, `client_id`, `jti`, `route` (o `operationId`), `http.method`, `http.route` (o padrão da rota, quando a requisição casou com uma), `url.path` (o caminho pedido, limpo e limitado a 1024 bytes), `http.status`, `error.code`, `client.ip` (o endereço de quem chama, lido atrás dos proxies confiáveis, ADR 01) e `kumi.access.sensitive`. O trace vai pela ponte OTel do `slog`.
 
 | Requisição | Marcada? |
 |---|---|
