@@ -3,6 +3,7 @@
 - **Status:** Proposto em 2026-12-17 (KUM-126)
 - **Data:** 2026-12-17
 - **Base:** `07` (RLS), `09` (Kanri, registro, Kagi pela `/v1`), `11` (índices em tabelas particionadas), `13` (registro na `kumi-tenancy` e a ordem para tirar o Hashira), `15` (outbox e inbox da `kumi-events`), `18` (`event_counters` do Nagare)
+- **Emenda (2026-12-22):** o agendador do Kura não lança mais para um tenant que o `Gate` recusaria (`suspended`, `closed` e os outros casos). Onde a seção 3 diz que os workers rodam em todos os estados, vale a [mudança de 2026-12-22](#mudança-de-2026-12-22-o-agendador-do-kura-para-no-tenant-suspenso-ou-fechado), no fim.
 - **Completa:** o `13`, seção 8 ("O que falta, em ordem") e a linha "Tirar `hashira`, `provisioning`…" da seção 10
 
 ## Contexto
@@ -125,3 +126,41 @@ Entram: `tenancy.IDResolver`, `registry.Registry.ListTenants` (todos os tenants,
 - **Kura.** O rótulo `db_schema` das métricas de holds, agendador e fechamento passa a `tenant_id`. Com o `FORCE ROW LEVEL SECURITY`, nem o dono vê as linhas da partição `DEFAULT`; o mantenedor de partições conta o que há nela por `ANALYZE` e `reltuples`, exato enquanto a tabela cabe na amostra, o que basta para o alerta "maior que zero".
 - **Nagare.** O papel de jobs (`nagare_jobs`) roda `dispatch`, `cleanup` e `rewrap`; a ingestão fica no papel da API, como a projeção do Kura. O Nagare não tem relay de outbox.
 - **Fora dos repositórios deste card, antes do próximo deploy no ambiente de dev:** regras e testes do Prometheus do Kura com `tenant_id` no lugar de `db_schema`; o papel `nagare_jobs` no bootstrap do Postgres; nos charts, `DATABASE_SCHEMA`, `TENANCY_FEED=file`, o `tenants.json` montado em `/etc/kumi/tenancy/` e `NAGARE_JOBS_DATABASE_URL`; no Kagi, `DATABASE_SCHEMA` no lugar de `TENANCY_MODE` e `TENANCY_SCHEMA`.
+
+### Mudança de 2026-12-22: o agendador do Kura para no tenant suspenso ou fechado
+
+**O problema.** A seção 3 manteve todos os workers rodando em todos os estados, porque "quem recusa novas escritas é o `Gate`". Mas o `Gate` só vê requisições. Um lançamento agendado antes da suspensão ainda movia dinheiro durante ela, coisa que a API recusaria ao mesmo cliente. O dono decidiu parar.
+
+**A regra.** Um job só move dinheiro se o `Gate` admitiria, naquele momento, uma requisição do mesmo tenant. O agendador consulta o mesmo `Gate`, no registro em memória, a cada agendamento: com a linha travada, logo antes de lançar. Recusa vira `failed`, com o código e o detalhe que a requisição receberia. Os outros jobs não mudam:
+
+| Job do Kura | `suspended` e `closed` | Por quê |
+|---|---|---|
+| Agendador (`scheduler`) | **não lança**; o que vence vira `failed` | é o único job que tira dinheiro de uma conta |
+| Expiração de holds (`holds`) | roda | só devolve saldo ao dono; parar prenderia dinheiro dele |
+| Fechamento diário (`closing`) | roda | lê e grava o relatório; o dia fecha uma vez e confere a integridade do ledger |
+| Relay do outbox (`relay`) e projeção (`projector`) | rodam | publicam e projetam o que já aconteceu |
+| Partições (`partitions`) | roda | é do produto, não do tenant |
+
+| Registro | O que o agendador faz com o que vence |
+|---|---|
+| `active`, com o `kura` | lança |
+| `suspended`, `closed`, `provisioning` | `failed` com `KUMI-0013` e o estado no detalhe |
+| `active` sem o `kura` no contrato, ou com `usage_blocked` | `failed` com `KUMI-0003` ou `KUMI-0016`, porque a API também recusa |
+| velho | decide pelo último estado, como a requisição (`09` seção 4.5) |
+| ainda não carregado, ou sem o tenant | espera: o agendamento segue `scheduled` |
+
+**Na volta da suspensão.**
+
+| Opção para o que venceu durante ela | Contra | Veredito |
+|---|---|---|
+| **V1. `failed` quando vence, sem lançar na volta** | O cliente precisa agendar de novo o que ainda quiser, com outro `external_id` | **Escolhida** |
+| V2. Ficar `scheduled` e lançar tudo na volta | Em segundos sai de uma vez o que venceu em semanas, com data que o cliente não escolheu. Suspenso, ele não tinha como cancelar, e pode já ter pago por outro meio. Desfazer exige estorno | Rejeitada |
+| V3. Um estado novo (`held`) que o cliente libera ou cancela | Estado e rotas novos no contrato para um caso raro; `failed` mais um novo agendamento dá o mesmo controle | Rejeitada |
+
+A V1 é o que o Kura já fazia com uma recusa: conta bloqueada ou saldo insuficiente na data viram `failed`, sem nova tentativa. O que o Kura lança com atraso é o que uma falha **nossa** atrasou (banco fora do ar), e isso não muda. O registro sem o tenant entra nesse segundo caso: pode ser uma perda do tópico que o Kanri republica, então não vira uma recusa definitiva.
+
+**Ataque.**
+
+1. **"A suspensão chega no meio de um lançamento."** O que já foi admitido termina, como a requisição que o `Gate` já admitiu; o próximo falha. A linha travada garante um resultado só, mesmo com duas réplicas em estados diferentes do registro: ou `posted` com uma transação, ou `failed` com nenhuma.
+2. **"Uma suspensão por engano derruba a folha do cliente."** Só o que venceu nela, e à vista: o `failed` traz o motivo e sai em `kura.scheduled_transaction.failed.v1`. Agendar de novo é barato; estornar um pagamento que não devia sair, não.
+3. **"O agendador ficou parado durante toda a suspensão."** Então nada virou `failed`, e o que venceu é lançado com atraso na volta, como depois de qualquer parada. Fechar esse caso pediria guardar no Kura o histórico de estados do tenant. Risco aceito: exige o worker fora do ar pela suspensão inteira, o que o alerta `KuraSchedulerStale` mostra.
