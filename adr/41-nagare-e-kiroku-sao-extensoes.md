@@ -95,6 +95,8 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 
 Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de operador em **duas** trilhas, a do tenant e a da plataforma, na mesma transação. O onboarding do Kagi já grava nas duas, mas em transações separadas; passa a usar uma. O tenant da plataforma entra no registro (`kind: platform`), sem produtos e com o Kiroku `always_on`, e a área da plataforma do Mado passa a alcançar o Kiroku, o que a torna legível, com checkpoint, arquivo e retenção. É a trilha da Kumi sobre os atos da Kumi: não abre dado de cliente. A conta de um cliente BYOC no nosso ambiente (`kind: byoc`, ADR 39) funciona igual. Os quatro supervisores do Kura e o do Nagare, que hoje abrem loop para todo tenant do registro, pulam esses dois tipos.
 
+No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas, na mesma transação. O estado que o Kanri aplica por `PUT /v1/tenants/{id}` fica só na trilha do tenant, porque o Kanri já gravou o ato do operador nas duas. Se uma pessoa chama essa rota direto, sem o Kanri, o Kagi grava nas duas.
+
 ### 8. BYOC
 
 **Instalado é ligado.** A chave é instalar ou não o serviço, com custo zero, e quem decide é o cliente. O `tenants.json` traz as extensões com `always_on` e não traz `kind` (ADR 39 seção 6), e a rota de ligar e desligar recusa um tenant `byoc`: uma chave no nosso Kanri só chegaria lá com um arquivo novo, horas depois. Sem Kiroku, `AUDIT_ACCESS_READS=off`, como hoje. O Mado local mostra as extensões instaladas, só para leitura.
