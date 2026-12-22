@@ -4,6 +4,7 @@
 - **Card:** KUM-118
 - **Data:** 2026-12-17
 - **Base:** `08` (eventos e streaming), `07` (RLS por tenant), `10` (OpenAPI gerado do código com huma)
+- **Emenda (2026-12-22):** uma queda do broker ou do banco não gasta mais tentativa: a mensagem espera. Onde as seções 2 e 5 contam toda falha, vale a [mudança de 2026-12-22](#mudança-de-2026-12-22-a-queda-do-broker-ou-do-banco-espera), no fim.
 - **Revê:** `08` em três pontos de implementação, listados em "Diferenças em relação ao 08"
 
 ## Contexto
@@ -168,3 +169,20 @@ Depois do `08`, o `10` mudou a fonte do OpenAPI: ele passa a ser **gerado do có
 - O consumidor passa a assinar `g.retry` e a mandar falhas para `g.dlq`. Os tópicos `<tópico>.dlq` antigos deixam de receber.
 - Uma linha do outbox com `type` fora do padrão deixa de ser publicada e acaba em quarentena. Os tipos do Kura já seguem o padrão.
 - Os produtos continuam compilando sem mudança: as assinaturas antigas da lib foram mantidas.
+
+## Mudança de 2026-12-22: a queda do broker ou do banco espera
+
+As tentativas existem para tirar do caminho a mensagem ruim. Contar nelas a queda do broker ou do banco mandava mensagens boas para a quarentena ou para a DLQ em poucos minutos, à espera de um operador. O Kiroku já separava as duas coisas (`23`); a regra passa para a `kumi-events` e vale para todos.
+
+| | Falha passageira | Recusa da mensagem | Erro desconhecido |
+|---|---|---|---|
+| **Relay** (`relay.IsPassing`) | broker inalcançável, timeout, sem líder, sem réplicas, throttling, credencial recusada: espera de 1s a 10s, sem limite e sem gastar tentativa | grande demais, tópico que não existe ou sem permissão, registro inválido: gasta tentativa | gasta tentativa |
+| **Consumidor** (`consumer.PatientDeduper` com `inbox.IsPassing`) | conexão, timeout, serialização, recurso esgotado, failover, partição ou migração que falta: espera de 200ms a 10s, sem limite | `inbox.IsUnstorable` (SQLSTATE 22, 54 ou `CHECK`): o consumidor decide se tenta de novo; o Kiroku manda direto à DLQ | 5 tentativas, depois a DLQ |
+
+- **Ordem e isolamento no relay:** a chave que falhou fica retida, em memória, e as outras continuam saindo. Um lote que não publicou nada faz o relay descansar até a próxima tentativa. O estado se perde no restart, sem efeito: a mensagem está no outbox.
+- **Tópico que não existe** continua gastando tentativa: é erro de configuração, e esperar por ele esconderia a falta.
+- **Produtor:** um registro sem resposta agora falha em 8s, em vez de segurar o lote até o broker voltar. O broker pode já ter gravado o registro, então o evento pode sair repetido. A garantia continua a mesma, pelo menos uma vez, e a `inbox` descarta o repetido.
+- **Grupo de consumo:** a espera segura o rebalanceamento. Se outra réplica entra, o broker tira a que espera depois de 60s e passa as partições; o commit dela é recusado. O efeito precisa da `inbox` ou ser idempotente, o que já era regra.
+- **Shutdown e probes:** a espera termina com o processo e o offset não avança. O `/readyz` já falha pela checagem do Postgres; o `/healthz` não olha o banco, então o pod não reinicia.
+- **Métricas novas:** `kumi.outbox.waiting` e `kumi.events.waiting` dizem que há espera; `kumi.outbox.failures` e `kumi.events.failures` contam as tentativas gastas. O `relay.New` registra os gauges do outbox; o `RegisterMetrics` saiu.
+- **Quem usa:** o relay, todo produto que publica, ao subir para a versão da lib com esta mudança; o `PatientDeduper`, o projetor do Kura, a ingestão do Nagare e os dois consumidores do Kiroku.

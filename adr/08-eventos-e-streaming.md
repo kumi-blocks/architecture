@@ -161,7 +161,7 @@ Todo produtor publica **só pelo outbox**, na mesma transação do fato. Não ex
 - **Relay:** um laço por banco, não por tenant. Ele atravessa tenants, então usa um papel próprio, sem `BYPASSRLS` geral, com uma política que só lhe permite `SELECT` e `UPDATE` no `outbox` (`07`, jobs entre tenants). Continua por polling (`FOR UPDATE SKIP LOCKED`, advisory lock por banco, lote de 100, ondas por chave em ordem de `aggregate_version`).
 - **Ordem por agregado é garantida:** duas mudanças do mesmo agregado se serializam no lock da linha do agregado, e a segunda só fica visível depois da primeira. Entre agregados não há ordem, e ninguém deve depender dela.
 - **Produtor Kafka:** idempotente (`acks=all`), explícito na configuração, não deixado ao padrão.
-- **Poison:** depois de 20 tentativas, a linha vai para `quarantined_at`, libera a chave e dispara alerta. Ela só volta por comando do operador (`kumi-events outbox requeue`). Hoje uma linha ruim trava a chave para sempre.
+- **Poison:** depois de 20 tentativas, a linha vai para `quarantined_at`, libera a chave e dispara alerta. Ela só volta por comando do operador (`kumi-events outbox requeue`). Hoje uma linha ruim trava a chave para sempre. A queda do broker não conta tentativa (`15`, mudança de 2026-12-22).
 - **Limpeza:** linhas publicadas há mais de 7 dias são apagadas pelo próprio relay, em lotes. O outbox não é histórico.
 - **Métricas:** `kumi_outbox_pending`, `kumi_outbox_oldest_pending_seconds`, `kumi_outbox_quarantined`, `kumi_outbox_publish_duration_seconds`, sem tenant como label.
 - **CDC (Debezium):** rejeitado. Kafka Connect seria mais uma peça para cada cliente BYOC, e o polling a 1 s cabe no atraso que o `04` aceita.
@@ -193,7 +193,7 @@ Todo produtor publica **só pelo outbox**, na mesma transação do fato. Não ex
 | **Difusão** (toda réplica lê tudo, sem commit) | estado em memória: registro do tenant, revogação, chaves | do início do tópico compactado, ou de `agora − lookback`; prontidão só depois de alcançar o fim |
 
 - **Idempotência:** a tabela `inbox (tid, consumer, event_id)` sai do Kura e vira peça da `kumi-store` (`inbox.ProcessOnce(tx, …)`), gravada na mesma transação do efeito (padrão "idempotent consumer"). O dedupe por versão (`stateDeduper` do Kagi) só vale para upsert de estado com versão monotônica, e assim fica documentado.
-- **Retry:** 5 tentativas em memória, bloqueando a partição (mantém a ordem por agregado). Erro permanente (`MarkPermanent`, payload inválido, tenant desconhecido) vai direto à DLQ.
+- **Retry:** 5 tentativas em memória, bloqueando a partição (mantém a ordem por agregado). A queda do banco não conta tentativa: o consumidor espera (`15`, mudança de 2026-12-22). Erro permanente (`MarkPermanent`, payload inválido, tenant desconhecido) vai direto à DLQ.
 - **DLQ e reprocesso (D2):** `<grupo>.dlq`, com o tópico, a partição, o offset e o motivo nos headers. O operador usa `kumi-events dlq list|replay|purge --group <g>`; o replay republica em `<grupo>.retry`, que o mesmo grupo assina. Alerta em qualquer mensagem nova na DLQ.
 - **Provisionamento:** passa a usar o consumidor da lib, com DLQ e resposta pelo outbox.
 - **Tenant no consumo:** o consumidor tira o tenant só do `ce_tenantid` e faz `SET LOCAL kumi.tid` antes do efeito. O RLS do destino recusa qualquer mistura.
