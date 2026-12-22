@@ -292,7 +292,7 @@ O operador que cria tenants e dá planos também cria as pessoas de um tenant: u
 | B. O Kagi cria a pessoa de um tenant numa chamada da plataforma, por convite | nenhuma no Mado | mudança no Kagi |
 | C. Continuar por script | nenhuma | não é produto |
 
-**Decisão:** A, com estes limites:
+**Decisão:** A, com estes limites (substituída pelo ADR 29; a rota `admin-apps` foi removida do Kagi em 2026-12-22):
 
 - Só cria, não lista nem muda as pessoas do tenant: ler a equipe do cliente é dado de cliente.
 - Profiles possíveis: `tenant-admin` e `auditor`. Nunca `platform-operator`.

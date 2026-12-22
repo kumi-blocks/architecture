@@ -89,7 +89,7 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 3. O ledger não muda: os lançamentos do Kura são imutáveis por conta própria.
 4. O `audit_log` do Kagi **não** é removido, ao contrário do que o ADR 23 previa. Com o Kiroku desligado, é o único registro de mudanças de acesso.
 
-**Risco que sobra:** no onboarding, um operador cria o primeiro admin e vê a senha temporária (ADR 29 já aceita esse risco). Até a pessoa trocar a senha, ele poderia entrar como ela e desligar a trilha. O onboarding e a desativação ficam nas duas trilhas, a do cliente e a da Kumi.
+**Risco em aberto:** pelo onboarding, um operador com segundo fator pode criar um `tenant-admin` a qualquer momento, não só o primeiro, e vê a senha temporária (ADR 29). Até a pessoa trocar a senha, ele poderia entrar como ela e desligar a trilha. O que fazer com isso será decidido no ADR 42. O onboarding e a desativação ficam nas duas trilhas, a do cliente e a da Kumi.
 
 **Dever legal:** clientes regulados podem ter obrigação de manter trilha. Não verificamos o texto de nenhuma norma; isso é para o jurídico.
 
@@ -97,7 +97,7 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 
 Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de operador em **duas** trilhas, a do tenant e a da plataforma, na mesma transação. O onboarding do Kagi já grava nas duas, mas em transações separadas; passa a usar uma. O tenant da plataforma entra no registro (`kind: platform`), sem produtos e com o Kiroku `always_on`, e a área da plataforma do Mado passa a alcançar o Kiroku, o que a torna legível, com checkpoint, arquivo e retenção. É a trilha da Kumi sobre os atos da Kumi: não abre dado de cliente. A conta de um cliente BYOC no nosso ambiente (`kind: byoc`, ADR 39) funciona igual. Os quatro supervisores do Kura e o do Nagare, que hoje abrem loop para todo tenant do registro, pulam esses dois tipos.
 
-No Kagi, criar o primeiro app admin de um tenant também grava nas duas trilhas, na mesma transação. O estado que o Kanri aplica por `PUT /v1/tenants/{id}` fica só na trilha do tenant, porque o Kanri já gravou o ato do operador nas duas. Só o app do Kanri (`<tenant da plataforma>.kanri`) chama essa rota: o Kagi recusa com 403 uma pessoa ou outro app, mesmo com `kagi:tenants:write`, e grava a recusa na trilha da plataforma. Numa instalação sem o Kanri, a rota recusa todos.
+No Kagi, o onboarding de uma pessoa e a liberação de um domínio também gravam nas duas trilhas, na mesma transação. O estado que o Kanri aplica por `PUT /v1/tenants/{id}` fica só na trilha do tenant, porque o Kanri já gravou o ato do operador nas duas. Só o app do Kanri (`<tenant da plataforma>.kanri`) chama essa rota: o Kagi recusa com 403 uma pessoa ou outro app, mesmo com `kagi:tenants:write`, e grava a recusa na trilha da plataforma. Numa instalação sem o Kanri, a rota recusa todos.
 
 ### 8. BYOC
 

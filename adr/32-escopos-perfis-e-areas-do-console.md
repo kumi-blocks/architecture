@@ -269,7 +269,7 @@ A coluna **Mudança** compara com o `scopes.yaml` de hoje.
 ### 2.5 Regra contra escalada nos escopos de produto
 
 - **Hoje** (ADR 26, ajuste da fase 1) ela vale só para `kagi:*` e para os escopos só da plataforma, porque o `tenant-admin` não tinha os de produto. Agora tem.
-- **Decisão:** a regra vale para **todo escopo**, em profiles, pessoas e apps (`KAGI-0011 scope_not_held`). Só se concede o que o autor tem, e manter o que o alvo já tem não conta como conceder. Exceção já decidida: o app de admin da plataforma (`admin-apps`).
+- **Decisão:** a regra vale para **todo escopo**, em profiles, pessoas e apps (`KAGI-0011 scope_not_held`). Só se concede o que o autor tem, e manter o que o alvo já tem não conta como conceder. Exceção: a pessoa que a plataforma cria em outro tenant pelo onboarding (ADR 29). O app de admin da plataforma (`admin-apps`), a exceção de antes, foi removido em 2026-12-22.
 - **Consequência:** um admin sem acesso a dinheiro não cria um app que move dinheiro.
 
 ### 2.6 Migração dos nomes

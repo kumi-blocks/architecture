@@ -3,6 +3,7 @@
 - **Status:** Aceito em 2026-12-18 (KUM-129), com as respostas no fim
 - **Data:** 2026-12-18
 - **Base:** ADRs 03 (D8), 16, 21, 24 (seções 2, 7, 12 e 13.6) e 25; achados do uso local do console (ADR 24, seção 13).
+- **Emenda (2026-12-22):** a rota `POST /v1/tenants/{id}/admin-apps` foi removida do Kagi. Onde o texto abaixo a cita como existente, vale esta emenda.
 - **Ajusta:** `24` seção 13.6 e a tabela de dependências.
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 
@@ -116,13 +117,13 @@ Só o que a plataforma mesma iniciou: criar uma pessoa `tenant-admin`/`auditor` 
 | Escalabilidade | Uma chamada atômica por ação |
 | Familiaridade | Mesmo padrão de `CreateAdminApp` (caller = tenant da plataforma, auditoria no alvo) |
 
-**Prós:** acaba o app temporário e o segredo no BFF; atômico e auditado nos dois tenants; menor privilégio (não lê nem altera pessoa ativa do cliente); compatível com D8 por ser uma exceção nomeada e limitada a onboarding, como o `admin-apps` já é; resolve o "cliente perdeu o único admin" sem tocar na conta antiga: a plataforma cria **outro** admin e o cliente desativa o antigo. **Contras:** precisa guardar quem iniciou e o estado do primeiro acesso; recuperação de conta existente fica fora (decisão consciente).
+**Prós:** acaba o app temporário e o segredo no BFF; atômico e auditado nos dois tenants; menor privilégio (não lê nem altera pessoa ativa do cliente); compatível com D8 por ser uma exceção nomeada e limitada a onboarding, como o `admin-apps` era; resolve o "cliente perdeu o único admin" sem tocar na conta antiga: a plataforma cria **outro** admin e o cliente desativa o antigo. **Contras:** precisa guardar quem iniciou e o estado do primeiro acesso; recuperação de conta existente fica fora (decisão consciente).
 
 ### Análise
 B2 entrega mais tela, mas inverte o princípio de que a plataforma não vê nem age no cliente. B1 é o pior dos dois: poder total de `tenant-admin` em trânsito para fazer uma coisa pequena. B3 dá ao operador exatamente o que ele precisa para destravar um cliente (criar, ver se o convite foi aceito, reemitir) com o menor poder possível, e põe a regra no dono da identidade (ADR 02: o produto é dono da autorização).
 
 ### Decisão B
-**B3.** O BFF deixa de orquestrar: a tela chama a operação do Kagi pelo proxy genérico (`/api/kagi/v1/tenants/{id}/onboarding/...`), com step-up no Mado (nova permissão em `needsMFA`) e `amr=mfa` conferido no Kagi (defesa em profundidade, como o Kanri faz com `KANRI-0003`). `CreateClientPerson`, `adapters/kagi/people.go` e `/bff/platform/tenants/{id}/people` são removidos. `POST /v1/tenants/{id}/admin-apps` continua para automação, mas o console não o usa mais. Listar/desabilitar/resetar MFA de pessoas ativas do cliente: **não** — é do `tenant-admin` do cliente. Acesso de suporte com consentimento fica fora deste ADR (pergunta aberta).
+**B3.** O BFF deixa de orquestrar: a tela chama a operação do Kagi pelo proxy genérico (`/api/kagi/v1/tenants/{id}/onboarding/...`), com step-up no Mado (nova permissão em `needsMFA`) e `amr=mfa` conferido no Kagi (defesa em profundidade, como o Kanri faz com `KANRI-0003`). `CreateClientPerson`, `adapters/kagi/people.go` e `/bff/platform/tenants/{id}/people` são removidos. `POST /v1/tenants/{id}/admin-apps` foi removida em 2026-12-22. Listar/desabilitar/resetar MFA de pessoas ativas do cliente: **não** — é do `tenant-admin` do cliente. Acesso de suporte com consentimento fica fora deste ADR (pergunta aberta).
 
 ---
 
@@ -228,7 +229,7 @@ B2 entrega mais tela, mas inverte o princípio de que a plataforma não vê nem 
 - Mensagens de senha temporária vencida e de troca obrigatória (a página já existe). Na tela de usuários do próprio tenant (no console do Mado, `routes/org`), o `tenant-admin` passa a ver "senha temporária, vence em" ao criar colega.
 
 ### architecture — S
-- Este ADR e emenda no 24 (13.6 e tabela de dependências) e no 03 D8 (exceções nomeadas: `admin-apps` e `onboarding`).
+- Este ADR e emenda no 24 (13.6 e tabela de dependências) e no 03 D8 (exceção nomeada: `onboarding`).
 
 ### kanri, libs — nada
 - O Kanri continua só aplicando estado. `kumi-auth` não muda (step-up continua no Mado + `amr` no Kagi).
@@ -247,7 +248,7 @@ B2 entrega mais tela, mas inverte o princípio de que a plataforma não vê nem 
 3. **Email da plataforma para onboarding:** quando o tenant novo não tem provedor, o Kagi pode usar o provedor de email do **tenant da plataforma** para mandar o convite (A3)? Isso faz a Kumi enviar email em nome do cliente.
 4. **Recuperar admin existente:** confirmar que a resposta ao "cliente perdeu o único admin" é criar outro admin (B3), sem reset de senha/MFA de conta existente. Ou vocês querem um acesso de suporte com consentimento do cliente (outro ADR)?
 5. **O que a lista do onboarding mostra depois do primeiro acesso:** só "concluído" (sem nome/email) ou nada (a linha some)?
-6. **`POST /v1/tenants/{id}/admin-apps`:** manter para automação ou deprecar quando B3 existir?
+6. **`POST /v1/tenants/{id}/admin-apps`:** manter para automação ou deprecar quando B3 existir? (Removida em 2026-12-22.)
 7. **Instalações já existentes:** a reconciliação de C1 na subida pode trocar o segredo do app de console de todos os tenants de uma vez (ninguém o usa hoje), ou alguém depende dele?
 
 ## Respostas (2026-12-18)
@@ -258,5 +259,6 @@ B2 entrega mais tela, mas inverte o princípio de que a plataforma não vê nem 
 - **Convite por email:** fica para depois, em card próprio; usará o email da instalação quando existir.
 - **Admin perdido:** recupera-se criando um admin novo pela plataforma; não há acesso de suporte.
 - **Lista depois do primeiro acesso:** o convite fica como "ativado", com a data, e sem ações.
-- **`admin-apps`:** continua para automação; a plataforma deixa de usá-lo para criar pessoas.
+- **`admin-apps`:** removida em 2026-12-22. A resposta de 2026-12-18 a mantinha para automação, mas ela dava a um operador o segredo de um app com o `tenant-admin` inteiro dentro do cliente. A automação do cliente usa os apps que o admin dele cria.
+- **Risco em aberto (2026-12-22):** o onboarding não vale só para o primeiro admin. Um operador com segundo fator pode criar um `tenant-admin` a qualquer momento, num tenant que já tem admin ativo e com qualquer email ainda sem uso, e vê a senha temporária. Com ela, pode entrar como essa pessoa. O ato fica nas duas trilhas, a do cliente e a da Kumi. O que fazer com isso será decidido no ADR 42.
 - **Segredo dos apps de console:** nada depende dele (o Mado usa `private_key_jwt`), então a reconciliação pode trocá-lo.

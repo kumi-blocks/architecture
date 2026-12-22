@@ -73,7 +73,7 @@ Os usuários criados pelo Kagi nunca são administradores no Casdoor, então as 
 |---|---|
 | criar organização | provisionamento do Hashira (`hashira.provisioning.v1`); suspensão e reativação por `hashira.tenant.v1` |
 | criar aplicação M2M | `POST /v1/apps`, escopos em `PUT /v1/apps/{id}/scopes` |
-| primeiro app admin de um tenant | `POST /v1/tenants/{id}/admin-apps`, pelo app admin da plataforma |
+| primeiro admin de um tenant | onboarding pela plataforma (`POST /v1/tenants/{id}/onboarding/people`, ADR 29); a pessoa cria os apps do tenant em `POST /v1/apps` |
 | aplicação do console (`authorization_code`) | criada pelo provisionamento, com `KAGI_CONSOLE_REDIRECT_URIS` |
 | usuários: criar, acesso, desbloquear, desativar, resetar MFA | `/v1/users/*` |
 | provider e federação com o IdP do cliente | `/v1/identity-providers` |
@@ -96,14 +96,14 @@ O fork deixou de ser só o IdP com patches: o Kagi roda dentro dele e usa o Casd
 - **Subida no `main.go`** (`kagi/platform/bootstrap`): depois do Casdoor iniciar, o `bootstrap.Start` lê a configuração e **falha fechado** sem `DATABASE_URL`, `KAFKA_BROKERS`, `KAGI_PLATFORM_ADMIN_SECRET` ou `AUTH_ISSUER`, ou com `AUTH_LEEWAY` acima de 5 min. Migra o schema do Kagi (goose, `<schema>_identity`), devolve o handler da `/v1` para a porta do Casdoor e sobe o admin do `kumi-runtime` (`ADMIN_ADDR`, `:8081`). Sobem também os workers: relay do outbox, provisionador do Hashira, ciclo de vida do tenant e rotação. O Kagi parar derruba o processo.
 - **JWKS lido no processo:** a API `/v1` verifica os tokens com a `kumi-auth`, mas lê as chaves do access token direto do `object` (`GetKumiAccessTokenJsonWebKeySet`), sem ida à rede. Os watchers de revogação e de rotação são os mesmos dos produtos.
 - **Uma porta de chaves só:** a rotação do Kagi usa o mesmo `kumi-keys` que o Casdoor abriu (`kumi.ReadSigner`), com a mesma configuração `KEYS_*`, e cria o cert `cert-kumi` quando ele falta.
-- **App admin da plataforma:** o tenant de plataforma ganha o app `admin` com o segredo de `KAGI_PLATFORM_ADMIN_SECRET` e os perfis `tenant-admin` e `platform-operator`. É ele que cria o primeiro app admin de cada tenant (`POST /v1/tenants/{id}/admin-apps`).
+- **App admin da plataforma:** o tenant de plataforma ganha o app `admin` com o segredo de `KAGI_PLATFORM_ADMIN_SECRET` e os perfis `tenant-admin` e `platform-operator`. Ele não cria app em outro tenant: a rota `POST /v1/tenants/{id}/admin-apps` foi removida em 2026-12-22, e o primeiro admin de um cliente vem do onboarding (ADR 29).
 - **`/.well-known/access-token-jwks` público:** a rota entrou na política do casbin do Casdoor. Sem isso o filtro de autorização respondia "Unauthorized operation" a quem não tinha sessão.
 
 **Prova de ponta a ponta** (`kagi/e2e`, tag `integration`, Postgres e Redpanda por Testcontainers, o binário do fork como subprocesso, tudo por uma origem só):
 
 0. As `/api/*` administrativas, `/organizations` e `/swagger` respondem 404, e a descoberta OIDC responde 200. O admin de bootstrap aparece em `GET /v1/users` do tenant de plataforma.
 1. O Hashira provisiona um tenant pelo tópico `hashira.provisioning.v1`, e o Kagi responde `completed`.
-2. A plataforma cria o app admin do tenant pela `/v1`, e o admin do tenant cria um app M2M com o escopo `kura:ledgers:read`.
+2. Um operador com segundo fator cria o primeiro admin do tenant pelo onboarding (ADR 29). A pessoa troca a senha temporária, cadastra o segundo fator e cria um app do tenant, que cria um app M2M com o escopo `kura:ledgers:read`.
 3. O app M2M recebe um token `client_credentials`.
 4. A `kumi-auth` aceita esse token lendo `/.well-known/access-token-jwks`, com o `tid` do tenant e o escopo.
 5. Um IdP OIDC federado é criado e listado pela `/v1/identity-providers`.

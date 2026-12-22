@@ -126,9 +126,10 @@ O emissor é o único dono da decisão. Um bug nele é a falha mais grave do mod
 ### D8. Produto errado e tenant errado
 
 - **Produto errado (`aud`):** cada produto confere a própria `aud` e os escopos têm prefixo do produto, então um token sem `ledger:*` não faz nada no Kura. O risco que sobra é o token com várias `aud` (ex.: `kura` e `nagare`) entregue a um produto e repetido no outro. Com DPoP, a prova amarra método e URL, então o token sozinho não serve. Para M2M sem DPoP (leitura), o SDK pede token por produto com `resource` (RFC 8707). O Casdoor já lê o parâmetro `resource` no endpoint de token; o pacote `kumi/` passa a restringir a `aud` ao `resource` pedido (e aos escopos dele), e o SDK pede um produto por vez.
-- **Tenant errado (IDOR):** o tenant vem só do `tid`; nenhum header, path ou corpo escolhe tenant. Toda consulta roda na transação de tenant da `kumi-store` com RLS. O `id` de recurso de outro tenant responde 404, nunca 403 (não revela existência).
+- **Tenant errado (IDOR):** o tenant vem só do `tid`; nenhum header, path ou corpo escolhe tenant, salvo as exceções abaixo. Toda consulta roda na transação de tenant da `kumi-store` com RLS. O `id` de recurso de outro tenant responde 404, nunca 403 (não revela existência).
 - **Tenant ativo:** hoje um usuário pertence a uma organização só, então não há troca de tenant. Se um dia houver usuário em vários tenants, a troca é um token novo por tenant, nunca um header.
 - **Chamada entre produtos:** um produto que chama outro em nome de um tenant usa o token do chamador ou um token próprio com o mesmo `tid`. Não existe credencial de plataforma que aja em qualquer tenant. Token do tenant da plataforma (`hashira:*`) não é aceito em rota de dados de tenant.
+- **Exceções no Kagi (2026-12-22):** só as rotas `/v1/tenants/{tenant_id}/...`, para quem é do tenant da plataforma: o estado do tenant (só o app do Kanri, ADR 41), o onboarding de pessoas (ADR 29) e a liberação de um domínio de email (ADR 34). Nenhuma cria app em outro tenant: a rota `admin-apps` foi removida.
 
 ### D9. Cota e uso
 

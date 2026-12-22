@@ -116,7 +116,7 @@ O `tid` do token e o id do tenant no Kanri são a mesma chave (ADR-0029).
   - Ignora `version` menor ou igual à que já aplicou.
   - Escopo `kagi:tenants:write`, que só o app M2M do Kanri (no tenant de plataforma) tem.
 - No Kanri, cada tenant tem `identity_desired_version` e `identity_applied_version`. O `worker` chama o Kagi até as duas baterem, com recuo exponencial. Uma diferença por mais de 5 min dispara alerta.
-- O primeiro app admin do tenant continua em `POST /v1/tenants/{id}/admin-apps` (ADR-0021, `06`), chamado pelo Kanri depois da ativação, ou pelo console.
+- O primeiro admin do tenant é uma pessoa criada pelo onboarding, depois da ativação (ADR 29). É ela quem cria os apps do tenant; a plataforma não cria app em outro tenant.
 
 **Por que a `/v1`, e não a saga por Kafka do ADR-0021:**
 
