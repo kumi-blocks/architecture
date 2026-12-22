@@ -42,8 +42,8 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [36](adr/36-postgres-do-ambiente.md) | Postgres do ambiente: CloudNativePG no dev, gerenciado no BYOC, um Job para roles e bancos (proposto) |
 | [37](adr/37-observabilidade-do-ambiente.md) | Observabilidade do ambiente: OTLP para um Collector, LGTM num pod no dev (proposto) |
 | [38](adr/38-documentacao-publicada-a-partir-da-develop.md) | Documentação publicada a partir da develop: um PR por serviço no `kumi-api-docs`, só quando o contrato muda |
-| [39](adr/39-licenca-emitida-e-guardada-pelo-kanri.md) | Licença emitida, renovada e guardada pelo Kanri; o formato continua JWS ES256 (proposto) |
-| [40](adr/40-mfa-recente-imposta-pela-api.md) | MFA recente em contrato, planos e licenças, imposta pela API (proposto) |
-| [41](adr/41-nagare-e-kiroku-sao-extensoes.md) | Nagare e Kiroku são extensões que o cliente liga e desliga (proposto) |
+| [39](adr/39-licenca-emitida-e-guardada-pelo-kanri.md) | Licença emitida, renovada e guardada pelo Kanri; o formato continua JWS ES256 |
+| [40](adr/40-mfa-recente-imposta-pela-api.md) | MFA recente em contrato, planos e licenças, imposta pela API |
+| [41](adr/41-nagare-e-kiroku-sao-extensoes.md) | Nagare e Kiroku são extensões que o cliente liga e desliga |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.

@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: auditoria geral (proposta de arquitetura)" e a tabela de decisões dele. ADRs 02, 04, 07, 08, 10, 13, 15, 16, 21 e 22.
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
-- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41`, proposto (o cliente pode desligar o Kiroku; o `audit_log` do Kagi fica; atos de operador em duas trilhas).
+- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente pode desligar o Kiroku; o `audit_log` do Kagi fica; atos de operador em duas trilhas).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
 
 ## Contexto

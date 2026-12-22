@@ -3,7 +3,7 @@
 - **Status:** Aceito em 2026-12-17 (decisões em `05-decisoes-aprovadas.md`)
 - **Base:** `00-contexto.md`. Alinhado com `01-borda.md`, `02-validacao-unica.md` e `03-seguranca-do-token.md` (ver "Conflitos").
 - **Relacionados:** ADR-0003 (códigos de erro), ADR-0010 (Hashira), ADR-0014 (Torii e rate limit no Valkey), ADR-0021, ADR-0024, ADR-0027 (Kiban, Kanri, licença BYOC, KUM-103).
-- **Ajustado por (propostos):** `39` (claims da licença, vínculo com o `tenants.json`) e `41` (Nagare e Kiroku deixam de ser produtos).
+- **Ajustado por:** `39` (claims da licença, vínculo com o `tenants.json`) e `41` (Nagare e Kiroku deixam de ser produtos).
 
 ## Contexto
 

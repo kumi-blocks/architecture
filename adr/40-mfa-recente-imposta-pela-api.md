@@ -1,9 +1,9 @@
 # 40: MFA recente em contrato, planos e licenças, imposta pela API
 
-- **Status:** Proposto em 2026-12-22 (KUM-136)
+- **Status:** Aceito em 2026-12-22 (KUM-136)
 - **Data:** 2026-12-22
 - **Base:** ADR 16 (amr e DPoP; item 5 do "para depois"), 26, 32 (marcas dos escopos e MFA opcional), 09 seção 6, [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470)
-- **Ajusta:** `16` (o `auth_time` sai do "para depois"), `32` (a marca `step_up` passa a valer na API; nova marca `fresh_mfa`), `09` seção 6 (app não escreve contrato nem plano)
+- **Ajusta:** `16` (o `auth_time` sai do "para depois"), `32` (a marca `step_up` passa a valer na API; nova marca `fresh_mfa`), `09` seção 6 (app não escreve contrato nem plano), `13` (`KANRI-0003` sai)
 
 ## Contexto
 
@@ -34,11 +34,13 @@ O pedido: mudar um contrato ou um plano também deve pedir o segundo fator. Veri
 | `step_up` | `amr` com `mfa` | passa | dispensada |
 | `fresh_mfa` (nova) | `amr` com `mfa` **e** `auth_time` de até 10 min | recusado (403) | **não dispensa** |
 
-- Falha de pessoa: `401` com `insufficient_user_authentication` e `max_age=600`. Sem `auth_time`, não é recente.
+- Falha de pessoa: `401` com `insufficient_user_authentication` e `max_age=600`. Sem `auth_time`, não é recente. A folga de relógio da `kumi-auth` (30 s) vale também aqui.
+- App recusado: `403` `KUMI-0004`, sem desafio, porque um novo login não resolve.
+- Uma marca desconhecida no contrato impede o serviço de subir: um erro de digitação não abre o escopo.
 - **Kagi:** o refresh copia o `auth_time` **original**, como já copia o `amr`; nunca o renova. No login do console, o código sai depois do segundo fator, então o `auth_time` é o momento dele.
 - **MFA opcional não dispensa `fresh_mfa`.** Hoje, com o MFA desligado no tenant, o login termina no primeiro fator, e com SSO o provedor pode responder sozinho com a sessão que já tem: um "login recente" não provaria nada. O login pedido pelo desafio passa a exigir o segundo fator (e a cadastrá-lo, se faltar) mesmo nesse tenant. O acesso de emergência do ADR 34 já funciona assim (`moveToSecondFactor`).
 - **Mado:** já converte esse 401 em novo login. Passa a respeitá-lo também com MFA opcional quando vier `max_age`, a avisar antes de enviar, e a guardar o formulário para a volta. Não decide mais sozinho.
-- O `requireMFA` do Kanri sai. `checkStepUp` do Kagi fica e passa a ser chamado nos quatro escopos que faltam, porque o Kagi monta a política de rotas sem o contrato (`router.go`).
+- O `requireMFA` do Kanri sai. `checkStepUp` do Kagi fica e passa a ser chamado nos quatro escopos que faltam, porque o Kagi monta a política de rotas sem o contrato (`router.go`). A resposta dele continua `403` `KAGI-0012`.
 
 | Escopo | Marca |
 |---|---|
@@ -51,13 +53,13 @@ O pedido: mudar um contrato ou um plano também deve pedir o segundo fator. Veri
 
 **Tokens de app.** Não têm segundo fator a mostrar. Deixam de criar tenant e de escrever contrato e plano, o que muda o ADR 09 seção 6. Não achei script no workspace que faça isso.
 
-**Teste de conformidade por produto:** toda rota com marca responde o desafio. Uma marca que a API ignora não passa no CI.
+**Teste de conformidade por produto:** toda rota com marca responde o desafio (no Kagi, `KAGI-0012`). Uma marca que a API ignora não passa no CI.
 
 ## Consequências
 
 - São dez minutos de janela, não um código por alteração. Uma sessão recém-aberta muda vários planos sem novo pedido.
-- Quebra: `KANRI-0003` (403) vira 401 com desafio; apps perdem as rotas acima.
-- **Ordem obrigatória:** Kagi (guardar `auth_time`) e Mado antes das marcas no Kanri. Ao contrário, todo operador fica de fora.
+- Quebra: `KANRI-0003` (403) vira 401 com desafio, e o código não é reaproveitado; apps perdem as rotas acima.
+- **Ordem obrigatória:** Kagi (guardar `auth_time` e aceitar `fresh_mfa` no catálogo), depois Mado (respeitar `max_age`), depois as marcas no Kanri, e por fim o catálogo do Kagi gerado de novo. Ao contrário, todo operador fica de fora, ou a geração do catálogo recusa a marca.
 - Com SSO, o provedor pode reaproveitar a sessão dele; o fator recente é sempre o TOTP do Kagi.
 
 ## Como verificar
@@ -68,7 +70,7 @@ O pedido: mudar um contrato ou um plano também deve pedir o segundo fator. Veri
 - Num tenant com MFA opcional e SSO, desligar o Kiroku pede o TOTP.
 - No console, mudar contrato com sessão de 1 h leva ao login e volta com o formulário preenchido.
 
-## Perguntas abertas (só o dono decide)
+## Decisões do dono (2026-12-22)
 
-1. **Janela de 10 minutos?** Recomendo 10. Cinco é mais seguro e pede mais login.
-2. **Alguma automação deve escrever planos ou contratos?** Recomendo não.
+1. Janela de **10 minutos**.
+2. **Nenhuma** automação escreve planos ou contratos.

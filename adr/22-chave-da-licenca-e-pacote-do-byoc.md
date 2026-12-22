@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** ADR 04 seção 6 (licença), ADR 09 seção 5 (pacote do BYOC), ADR 12 (`kumi_dev`), ADR 13 seção 9 (`tenants.json`), ADR 21 (registro por arquivo no BYOC)
 - **Completa:** o "Pendente" da `kumi-license` e a linha "Emissão de licença no Kanri" do ADR 13 seção 10
-- **Ajustado por (propostos):** `39` (segunda chave embutida, registro no Kanri antes do Transit, `LICENSE_DEPLOYMENT_ID` sai).
+- **Ajustado por:** `39` (segunda chave embutida, registro no Kanri antes do Transit, `LICENSE_DEPLOYMENT_ID` sai; a seção 5 muda: o hash do `tenants.json` entra na licença, e suspender passa a exigir a chave).
 
 ## Contexto
 

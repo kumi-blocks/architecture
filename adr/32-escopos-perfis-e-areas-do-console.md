@@ -5,7 +5,7 @@
 - **Base:** ADRs 03 (D1, D8), 14, 16 (D1), 24 (seções 7, 8 e 13), 25 (seção 5), 26 (partes A e B, respostas e a nota de 2026-12-18 sobre os escopos de produto do `tenant-admin`), 27, 29 e 30; o estudo da plataforma da Lerian (pasta 07: Console, Configurações, Autorização, Segurança, Produtos, Sistema, Notification Layer, Access Manager, controle de acesso no nível do produto, declarações de plugin) e, nas pastas 01 a 06, só os nomes de permissão dos produtos.
 - **Ajusta:** `24` seção 7 (a lista de step-up sai do código do Mado e vem do catálogo) e seção 8 (o texto cita `kanri:self:read`; o escopo é `kanri:tenant:read`); `25` seção 5 (a exceção de `kiroku:exports:write` e `kiroku:settings:write`); `26` (a regra contra escalada passa a valer para os escopos de produto, e os profiles de sistema passam a ser regras sobre o catálogo).
 - **Não muda:** o token, a emissão, o gate de produto contratado em cada produto (`KUMI-0003`), o proxy genérico do Mado.
-- **Ajustado por (propostos):** `40` (a marca `step_up` vale na API; nova marca `fresh_mfa`) e `41` (página de extensões).
+- **Ajustado por:** `40` (a marca `step_up` vale na API; nova marca `fresh_mfa`) e `41` (página de extensões).
 
 ## Contexto
 

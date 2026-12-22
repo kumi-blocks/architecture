@@ -1,6 +1,6 @@
 # 41: Nagare e Kiroku são extensões que o cliente liga e desliga
 
-- **Status:** Proposto em 2026-12-22
+- **Status:** Aceito em 2026-12-22
 - **Data:** 2026-12-22
 - **Base:** ADR 08, 09, 13, 15, 18, 21, 23, 25, 32, 39 (licença) e 40 (MFA recente)
 - **Ajusta:** `04` e `09` (produtos vendidos sozinhos), `13` (registro de tenants), `23` (tabela "no SaaS sempre ligado" e a remoção do `audit_log` do Kagi), `25` seção 3 (o que o Nagare ingere), `32` (página de produtos sem liga/desliga)
@@ -37,9 +37,9 @@ Hoje, no código:
                "kiroku": {"windows": [{"from": "2027-01-02T10:00:00Z"}]}}
 ```
 
-`windows` são os períodos em que a extensão esteve ligada; ligada agora é ter a última janela aberta. Janelas fechadas há mais de 30 dias saem, menos a última (os tópicos retêm 7). `"always_on": true` no lugar de `windows` vale onde não há chave (seções 7 e 8). O `Gate`, que hoje só olha `products`, passa a ler `extensions`. O dono desse estado é o Kanri, separado do contrato: trocar de plano não mexe na chave do cliente.
+`windows` são os períodos em que a extensão esteve ligada: num instante `t`, ela está ligada se alguma janela tem `from ≤ t < to`. **Não basta olhar se a última está aberta:** nos 2 minutos da seção 3, `to` e `from` estão no futuro, e isso cortaria antes da hora. Os loops reavaliam a cada volta do supervisor, porque nenhum evento chega no instante da virada. Janelas fechadas há mais de 30 dias saem, menos a última (os tópicos retêm 7). `"always_on": true` no lugar de `windows` vale onde não há chave (seções 7 e 8). O registro leva também o `kind` do tenant (ADR 39); ausente vale `saas`. O `Gate`, que hoje só olha `products`, passa a ler `extensions`. O dono desse estado é o Kanri, separado do contrato: trocar de plano não mexe na chave do cliente.
 
-- **Kagi** recebe `products` e as extensões **disponíveis**, não as ligadas. Ligar ou desligar não altera profiles nem escopos.
+- **Kagi** recebe no mesmo campo `products` os produtos e as extensões **disponíveis**, não as ligadas. A rota dele não muda. Ligar ou desligar não altera profiles nem escopos.
 - **Mado:** o menu mostra o que está instalado e ligado, mais a trilha enquanto houver dado nela. Contrato e plano passam a listar só produtos; as extensões ganham página própria.
 - **Padrão de um tenant novo:** Kiroku ligado, Nagare desligado (sem assinatura não há o que entregar).
 
@@ -47,12 +47,15 @@ Hoje, no código:
 
 `PUT /kanri/v1/tenant/extensions/{name}` `{"enabled": false, "reason": "..."}`, escopo novo `kanri:extensions:write`, do admin do cliente, com MFA recente (ADR 40) e recusado para apps. O operador da Kumi **vê** o estado e não muda: senão a Kumi poderia desligar a auditoria de um cliente.
 
+Pedir o estado que já vale (ou que já está marcado para valer) responde 200 sem mudar nada. Religar dentro dos 2 minutos abre outra janela depois da que vai fechar; não cancela o fechamento, porque um consumidor pode já tê-lo aplicado. Tenant fora de `active`, `byoc` ou `platform`: 409.
+
 ### 3. A regra do instante
 
-- **Ligar e desligar valem dali a 2 minutos**, e a resposta traz `effective_at`. A mudança leva cerca de 1 s para sair do Kanri; valendo na hora, um consumidor ainda aceitaria eventos do intervalo. O registro é dado como velho após 90 s sem heartbeat (`TENANCY_FEED_STALE_AFTER`); com 2 minutos, todo consumidor em dia já conhece a mudança.
-- Um evento é aceito se o `ce_time` dele cai numa janela. O resultado não depende de atraso, reentrega ou replay: o que veio antes de desligar é processado, o que veio no intervalo não é.
+- **Ligar e desligar valem dali a 2 minutos**, e a resposta traz `effective_at`. A mudança leva cerca de 1 s para sair do Kanri; valendo na hora, um consumidor ainda aceitaria eventos do intervalo. O registro é dado como velho após 90 s sem heartbeat (`TENANCY_FEED_STALE_AFTER`); com 2 minutos, todo consumidor em dia já conhece a mudança. Para isso ser verdade, duas correções: a idade do registro passa a contar do `published_at` do heartbeat (hoje conta da hora em que o consumidor o leu, e um consumidor atrasado parece em dia), e o Kanri não manda heartbeat enquanto houver tenant com versão por publicar, mesmo com o evento em quarentena.
+- Um evento é aceito se o `ce_time` dele cai numa janela. O resultado não depende de atraso, reentrega ou replay (no tópico de retry, a decisão usa o tipo do evento, não o tópico): o que veio antes de desligar é processado, o que veio no intervalo não é.
 - O **Nagare** exige também que a extensão esteja ligada agora: com os webhooks parados, gravar o evento devido não serviria para nada. O Kiroku registra o devido.
-- **Na dúvida, aceita.** Tenant desconhecido ou registro velho segue o caminho de hoje. O erro custa trabalho, não perda.
+- **Na dúvida, aceita.** Tenant desconhecido, registro velho ou registro no formato antigo (sem o bloco `extensions`) segue o caminho de hoje. O erro custa trabalho, não perda.
+- **A ingestão espera a primeira carga do registro.** Hoje não espera: a cada reinício, todo tenant seria "desconhecido", e os eventos do intervalo entrariam.
 
 ### 4. O que "desligada" para
 
@@ -73,14 +76,14 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 - **Kiroku:** nada é apagado antes da hora. Retenção, arquivo e object lock seguem a configuração.
 - **O intervalo é permanente.** Não há captura retroativa, e a tela avisa antes de desligar.
 - A cadeia de hash não quebra: `seq` é dado na inserção, e os fatos de desligar e ligar marcam o intervalo.
-- **Armadilha a corrigir:** o último estado conhecido de cada recurso (`target_state`) envelhece com o Kiroku desligado, e o primeiro fato depois da volta atribuiria a uma pessoa tudo o que mudou no intervalo. Um estado anterior à janela atual conta como ausente, e o fato vira `baseline`, como já existe.
+- **Armadilha a corrigir:** o último estado conhecido de cada recurso (`target_state`) envelhece com o Kiroku desligado, e o primeiro fato depois da volta atribuiria a uma pessoa tudo o que mudou no intervalo. Um estado anterior à janela em que cai o **evento** (não à janela atual, senão um replay daria outro resultado) conta como ausente, e o fato vira `baseline`, como já existe.
 
 ### 6. O Kiroku pode ser desligado?
 
 **Sim, pelo cliente, como pedido.** A trilha é dele. Mas essa chave pode esconder um ato, então:
 
 1. Só uma pessoa do cliente, com MFA recente, motivo e aviso de que o período não se recupera.
-2. **Exceção ao "nenhum processamento":** com o Kiroku desligado, continuam entrando os fatos do Kanri e os atos de operador da Kumi naquele tenant. São poucos por mês. Hoje o fato do Kagi não diz que o ator é um operador: ele passa a preencher `operator`, e a `auditfact` leva isso num cabeçalho. Sem isso o cliente deixaria de ver o que a Kumi fez com ele, e a própria desativação não ficaria registrada.
+2. **Exceção ao "nenhum processamento":** com o Kiroku desligado, continuam entrando os fatos do Kanri e os atos de operador da Kumi naquele tenant. São poucos por mês. Hoje o fato do Kagi não diz que o ator é um operador: ele passa a preencher `operator`, e a `auditfact` leva isso num cabeçalho próprio, fora do prefixo `ce_`, que o relay descarta. Sem isso o cliente deixaria de ver o que a Kumi fez com ele, e a própria desativação não ficaria registrada.
 3. O ledger não muda: os lançamentos do Kura são imutáveis por conta própria.
 4. O `audit_log` do Kagi **não** é removido, ao contrário do que o ADR 23 previa. Com o Kiroku desligado, é o único registro de mudanças de acesso.
 
@@ -90,11 +93,11 @@ Um tenant desligado sai de cerca de 2 consultas por segundo por serviço para al
 
 ### 7. A trilha da própria Kumi
 
-Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de operador em **duas** trilhas, a do tenant e a da plataforma, na mesma transação. O onboarding do Kagi já grava nas duas, mas em transações separadas; passa a usar uma. O tenant da plataforma entra no registro (`kind: platform`), sem produtos e com o Kiroku `always_on`, o que a torna legível, com checkpoint, arquivo e retenção. É a trilha da Kumi sobre os atos da Kumi: não abre dado de cliente. A conta de um cliente BYOC no nosso ambiente (`kind: byoc`, ADR 39) funciona igual. O supervisor do Kura, que hoje abre loop para todo tenant do registro, pula esses dois tipos.
+Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de operador em **duas** trilhas, a do tenant e a da plataforma, na mesma transação. O onboarding do Kagi já grava nas duas, mas em transações separadas; passa a usar uma. O tenant da plataforma entra no registro (`kind: platform`), sem produtos e com o Kiroku `always_on`, e a área da plataforma do Mado passa a alcançar o Kiroku, o que a torna legível, com checkpoint, arquivo e retenção. É a trilha da Kumi sobre os atos da Kumi: não abre dado de cliente. A conta de um cliente BYOC no nosso ambiente (`kind: byoc`, ADR 39) funciona igual. Os quatro supervisores do Kura e o do Nagare, que hoje abrem loop para todo tenant do registro, pulam esses dois tipos.
 
 ### 8. BYOC
 
-**Instalado é ligado.** A chave é instalar ou não o serviço, com custo zero, e quem decide é o cliente. O `tenants.json` traz as extensões com `always_on`, e a rota de ligar e desligar recusa um tenant `byoc`: uma chave no nosso Kanri só chegaria lá com um arquivo novo, horas depois. Sem Kiroku, `AUDIT_ACCESS_READS=off`, como hoje. O Mado local mostra as extensões instaladas, só para leitura.
+**Instalado é ligado.** A chave é instalar ou não o serviço, com custo zero, e quem decide é o cliente. O `tenants.json` traz as extensões com `always_on` e não traz `kind` (ADR 39 seção 6), e a rota de ligar e desligar recusa um tenant `byoc`: uma chave no nosso Kanri só chegaria lá com um arquivo novo, horas depois. Sem Kiroku, `AUDIT_ACCESS_READS=off`, como hoje. O Mado local mostra as extensões instaladas, só para leitura.
 
 ## Rejeitado
 
@@ -108,20 +111,24 @@ Não pode depender da chave de um cliente. O Kanri passa a gravar cada ato de op
 
 ## Consequências
 
-- Quebra: registro de tenants, `tenants.json`, API de planos e contrato, estado do tenant no Kagi. Aceitável: não há cliente em produção.
+- Quebra: registro de tenants, `tenants.json`, API de planos e contrato. Aceitável: não há cliente em produção.
+- **Ordem:** consumidores (Kiroku, Nagare, Kura, Mado) antes do Kanri. Um Nagare antigo com o registro novo responderia "não contratado" a todos. Os novos aceitam o formato antigo até o Kanri trocar.
+- **Migração:** o registro ignora uma versão igual à que já tem, então a migração do Kanri sobe a `version` de cada tenant vivo e os publica de novo. Nos tenants que já existem, as duas extensões começam ligadas desde a criação, para nada parar sem pedido. A conferência de 10 minutos do Kanri passa a comparar o tópico com `version`, não com `published_version`.
 - READMEs do Kanri, Kura e Nagare e páginas do `kumi-api-docs` precisam trocar "produto" por "extensão".
 
 ## Como verificar
 
 - Passado o `effective_at` e consumido o atraso, eventos do Kura para o tenant não geram nenhuma escrita no Nagare nem no Kiroku (contar transações).
 - Desligar o Kiroku com consumidor atrasado: os eventos anteriores entram, os posteriores não. Repetir com replay.
-- Registro parado: nada se perde.
+- Registro parado, ou consumidor atrasado na leitura dele: nada se perde.
+- Reiniciar o Nagare e o Kiroku com eventos do intervalo no tópico: nenhum entra.
+- Dentro dos 2 minutos, nas duas direções, API, loops e ingestão seguem o estado anterior.
 - A verificação da cadeia passa através de um intervalo, e o primeiro fato depois dele é `baseline`.
 - Suspender um tenant com Kiroku desligado aparece nas duas trilhas, e a da plataforma é legível pela API do Kiroku.
 - Kiroku desligado: um acesso negado no Kura não gera mensagem em `kumi.access.v1`.
 
-## Perguntas abertas (só o dono decide)
+## Decisões do dono (2026-12-22)
 
-1. **O cliente pode mesmo desligar o Kiroku?** Recomendo sim, com as travas acima, depois do jurídico. A alternativa é uma marca de "obrigatória" no contrato de clientes regulados; não está no desenho.
-2. **Manter os fatos do Kanri e dos operadores com o Kiroku desligado?** Recomendo sim.
-3. **Nagare desligado por padrão?** Recomendo sim.
+1. O cliente **pode** desligar o Kiroku, com as travas da seção 6. **Nota:** a conferência do jurídico para clientes regulados continua pendente. Se ela exigir, entra uma marca de "obrigatória" no contrato, que não está neste desenho.
+2. Os fatos do Kanri e os atos de operador **continuam entrando** com o Kiroku desligado.
+3. Nagare **desligado** por padrão em tenant novo.
