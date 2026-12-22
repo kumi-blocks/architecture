@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: auditoria geral (proposta de arquitetura)" e a tabela de decisões dele. ADRs 02, 04, 07, 08, 10, 13, 15, 16, 21 e 22.
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
-- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas).
+- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas); `42` (o que o registro de acesso leva, e a DLQ do que não pode ser gravado, seção 4).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
 
 ## Contexto
@@ -62,7 +62,7 @@ Quem publica: o Kagi (as ações do `audit_log`, inclusive as que falharam, na t
 
 - `RoutePolicy` passa a guardar, por rota, o `operationId` e a classe `x-kumi-audit` (só `sensitive` é aceito; outro valor reprova o contrato).
 - `auth.WithAccessAudit(recorder)` faz o middleware relatar cada requisição autenticada depois da resposta (status final, inclusive o 403 do `Gate` e o 429), e o 403 de escopo. O 401 de token inválido não entra na trilha do cliente: sem token verificado não há tenant. Ele continua no log de operação.
-- Pacote `kumi-auth/accessaudit`: `ShouldRecord` decide; o `Recorder` grava **um** registro `slog` com `kumi.audit=access` e os atributos `kumi.access.id` (UUIDv7, a chave de dedup), `kumi.product`, `tid`, `sub`, `client_id`, `jti`, `route` (o `operationId`), `http.method`, `url.path`, `http.status`, `error.code`, `client.ip` (o último `X-Forwarded-For`, que a borda acrescenta, ADR 01) e `kumi.access.sensitive`. O trace vai pela ponte OTel do `slog`.
+- Pacote `kumi-auth/accessaudit`: `ShouldRecord` decide; o `Recorder` grava **um** registro `slog` com `kumi.audit=access` e os atributos `kumi.access.id` (UUIDv7, a chave de dedup), `kumi.product`, `tid`, `sub`, `client_id`, `jti`, `route` (o `operationId`), `http.method`, `http.route` (o padrão da rota, quando a requisição casou com uma), `url.path` (o caminho pedido, limpo e limitado a 1024 bytes), `http.status`, `error.code`, `client.ip` (o último `X-Forwarded-For`, que a borda acrescenta, ADR 01) e `kumi.access.sensitive`. O trace vai pela ponte OTel do `slog`.
 
 | Requisição | Marcada? |
 |---|---|
@@ -83,7 +83,7 @@ Quem publica: o Kagi (as ações do `audit_log`, inclusive as que falharam, na t
 | Processador próprio no Collector que monta o CloudEvent | um build próprio do Collector para manter e entregar a todo BYOC | Rejeitada |
 | O produto publica o acesso direto no Kafka | traz o Kafka para o caminho de leitura e perde a fila em disco do Collector; o `08` já rejeitou | Rejeitada |
 
-O consumidor de acesso usa o grupo `kiroku-access`, o mesmo `inbox` (dedup por `kumi.access.id`) e a mesma cadeia. Registro sem `tid` ou sem id vai para o log com aviso e é descartado. A configuração de referência do pipeline fica em `kiroku/deploy/otel-collector/access-pipeline.yaml`.
+O consumidor de acesso usa o grupo `kiroku-access`, o mesmo `inbox` (dedup por `kumi.access.id`) e a mesma cadeia. O que nunca vai poder ser gravado, como um registro ilegível, sem `tid` ou sem id, vai para a DLQ do grupo (`kiroku-access.dlq`), conta em `kumi.events.dead_letters` e pode ser reprocessado. De uma mensagem com vários acessos, só o ruim vai. Uma falha passageira do banco espera e tenta de novo, sem avançar a posição. A configuração de referência do pipeline fica em `kiroku/deploy/otel-collector/access-pipeline.yaml`.
 
 ### 5. Política de leituras: dono, formato e trilha
 

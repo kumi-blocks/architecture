@@ -5,6 +5,7 @@
 - **Base:** ADRs 03 (D8), 16, 21, 24 (seções 2, 7, 12 e 13.6) e 25; achados do uso local do console (ADR 24, seção 13).
 - **Emenda (2026-12-22):** a rota `POST /v1/tenants/{id}/admin-apps` foi removida do Kagi. Onde o texto abaixo a cita como existente, vale esta emenda.
 - **Emenda (2026-12-22, fase 0 da ADR 42):** o onboarding (criar, reemitir e cancelar) vale só até alguém concluir um login no tenant, por senha ou por SSO. Depois disso o Kagi responde 409 (`KAGI-0047`, `tenant_entered`), e a primeira entrada fica gravada de vez em `tenants.entered_at`. Até lá, o operador ainda vê a senha temporária. Onde o texto abaixo diz outra coisa, vale esta emenda.
+- **Ajustado por:** `42` seção 5 (convite por email, segundo operador e contato de recuperação).
 - **Ajusta:** `24` seção 13.6 e a tabela de dependências.
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 

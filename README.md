@@ -45,5 +45,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [39](adr/39-licenca-emitida-e-guardada-pelo-kanri.md) | Licença emitida, renovada e guardada pelo Kanri; o formato continua JWS ES256 |
 | [40](adr/40-mfa-recente-imposta-pela-api.md) | MFA recente em contrato, planos e licenças, imposta pela API |
 | [41](adr/41-nagare-e-kiroku-sao-extensoes.md) | Nagare e Kiroku são extensões que o cliente liga e desliga |
+| [42](adr/42-padrao-unico-de-acesso.md) | Um padrão único de acesso: cada escopo diz quem pode chamar e sobre o tenant de quem |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.

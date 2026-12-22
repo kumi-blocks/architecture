@@ -3,6 +3,7 @@
 - **Status:** Proposto em 2026-12-18 (KUM-129, fase 3)
 - **Data:** 2026-12-18
 - **Base:** ADR 00 (só infra self-hosted), 09 seção 5 (BYOC sem plano de controle), 22 (pacote da licença), 33 (buckets e credencial por serviço); a porta `kumi-keys` (`local`, `vault`, `aws`); o que cada serviço lê, no branch `kum-129-mado`; o stack local em `.run/stack`
+- **Ajustado por:** `42` seção 3 (um serviço prova quem é com chave própria, no lugar de segredo partilhado)
 - **Substitui:** o Vault do dev com o External Secrets e o `bootstrap/` do `kumi-gitops` antigo (`vault-init`, `dev-values`, tokens por serviço)
 
 ## Contexto

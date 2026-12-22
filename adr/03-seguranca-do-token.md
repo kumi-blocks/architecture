@@ -3,6 +3,7 @@
 - **Status:** Aceito em 2026-12-17 (decisões em `05-decisoes-aprovadas.md`)
 - **Data:** 2026-12-17
 - **Base:** `00-contexto.md`; ADR-0013, 0014, 0021, 0029, 0031, 0032; código em `kumi-blocks/libs/kumi-auth` (incluindo o worktree do KUM-115), `kumi-keys` e `services/platform-casdoor`.
+- **Ajustado por:** `42` (D8: as exceções passam a ser os escopos com `tenant: customers`, declarados no contrato).
 - **Responde a:** se identidade, tenant ativo, plano e permissões são decididos uma vez, na emissão de um JWT ES256 curto, alguém consegue burlar uso ou segurança pelo token?
 
 ## Contexto
