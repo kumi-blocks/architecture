@@ -1,6 +1,6 @@
 # 43: Mamori, controle de transações: regras, limites e revisão
 
-- **Status:** Aceito em 2026-12-23. Fases 1 e 2 implementadas
+- **Status:** Aceito em 2026-12-23. Fases 1, 2 e 5 (simulação) implementadas
 - **Data:** 2026-12-22
 - **Base:** ADR 02, 03, 04, 07, 08, 13, 15, 16, 21, 23, 25, 32, 40, 41 e 42
 - **Ajusta:** `13` e `41` (o catálogo de produtos vendidos ganha `mamori`), `42` seções 3 e 4 (a conexão que o cliente cria para um serviço, seção 7)
@@ -281,7 +281,7 @@ O `serviceclient` ainda não tem quem o use. Falta nele DPoP, um token por tenan
 
 - **A fonte é o registro do próprio Mamori**, não os eventos do Kura: os tópicos guardam 7 dias. Um cliente novo começa observando (`observe` no Kura, `advisory` nos outros) e em algumas semanas tem histórico para simular. Importar o passado do Kura fica para depois.
 - O pedido completo fica **90 dias** por padrão, configurável. Depois sobra o resumo da decisão. A documentação pede que nome e documento não venham nos metadados.
-- **O rascunho é copiado ao pedir.** Editá-lo depois não muda uma simulação em andamento.
+- **O rascunho é copiado ao pedir**, na `revision` que a pessoa leu. Editá-lo depois não muda uma simulação em andamento.
 - **Modo:** em `enforce`, o que a política nega não conta nos limites. Em `advisory`, tudo conta, mesmo acima do teto. Quem pede escolhe, e o padrão é `enforce`.
 - **O que aconteceu com cada transação vale:** uma liberada ou vencida devolve o limite na hora em que devolveu, e uma confirmada conta o valor real. Se ela nunca recebeu um `allow`, a simulação supõe que aconteceria inteira.
 - **Os limites chegam ao início do período já com o que tinham.** A simulação lê antes dele o suficiente para o maior período dos limites, sem contar essas decisões no resultado.
