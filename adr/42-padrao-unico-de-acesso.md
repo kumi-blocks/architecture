@@ -107,7 +107,7 @@ O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fo
 | # | Regra | O que garante |
 |---|---|---|
 | 7 | Um escopo só vai para um tipo que está em `callers`. Vale ao conceder e a cada emissão de token | Quem recebe e quem usa seguem a mesma linha |
-| 8 | Só se concede o que se tem (ADR 32, 2.5) | Ninguém cria alguém mais forte que si |
+| 8 | Só se concede o que se tem (ADR 32, 2.5). Exceção: um escopo de tenant que só aceita `app`, que nenhuma pessoa pode ter, é concedido por quem tem todos os escopos do `tenant-admin` | Ninguém cria alguém mais forte que si, e o administrador consegue criar o app de um produto que só atende apps |
 | 9 | Mudar o meio de entrar de outra pessoa exige ter os escopos dela | A regra 8 vale também para pessoas que já existem |
 | 10 | Mudar como o tenant inteiro entra exige `fresh_mfa` e todos os escopos do `tenant-admin`, e é ato de pessoa | É uma decisão do administrador do tenant |
 
@@ -295,3 +295,4 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 4. **Sem app administrativo de uso geral na plataforma.** Um cliente BYOC que precise de automação usa um app criado pelo admin dele.
 5. **Mensageria autenticada antes do primeiro cliente em produção**, com rede restrita.
 6. **O Kura não lança transações agendadas de um tenant suspenso ou fechado.** Já vale; a regra está no ADR 21.
+7. **O `tenant-admin` inteiro concede a um app o escopo que só aceita apps** (2026-12-23). É a exceção da regra 8. O primeiro caso é `mamori:decisions:write` (ADR 43): sem ela, ninguém no cliente conseguiria criar o app.
