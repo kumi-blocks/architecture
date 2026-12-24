@@ -1,6 +1,8 @@
 # 35: Segredos de um ambiente da Kumi, gerados no cluster no dev e vindos da nuvem do cliente no BYOC
 
-- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3) e implementado para o dev e o local. A parte do BYOC ainda não foi provada: faltam o Terraform de exemplo e a fábrica `aws` em quatro serviços
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3). A decisão vale para os dois casos, mas só o dev e o local estão implementados
+- **Implementado (2026-12-24):** o chart `kumi-secrets`, usado pelo dev e pelo local.
+- **Não implementado nem testado:** o BYOC. Não há Terraform de exemplo, nenhuma instalação usou o gerenciador de segredos de uma nuvem, e quatro serviços não têm a fábrica `aws` (ver Consequências).
 - **Data:** 2026-12-18
 - **Base:** ADR 00 (só infra self-hosted), 09 seção 5 (BYOC sem plano de controle), 22 (pacote da licença), 33 (buckets e credencial por serviço); a porta `kumi-keys` (`local`, `vault`, `aws`); o que cada serviço lê, no branch `kum-129-mado`; o stack local em `.run/stack`
 - **Ajustado por:** `42` seção 3 (um serviço prova quem é com chave própria, no lugar de segredo partilhado)

@@ -1,6 +1,8 @@
 # 15: Como a `kumi-events` implementa o ADR 08
 
-- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17). Implementado na lib. Pendente nos produtos: nenhum declara o `catalog` nem gera AsyncAPI, o Kura ainda usa o próprio `ProcessOnce`, o Nagare tem o catálogo embutido, e o job de tópicos do chart não lê o AsyncAPI
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17). A decisão vale, mas só parte está em uso
+- **Implementado (2026-12-24):** a lib inteira. Os produtos usam o relay, o consumidor e os tópicos `.retry` e `.dlq`.
+- **Não implementado:** nenhum produto declara o `catalog` nem gera AsyncAPI, então o contrato dos eventos ainda não é publicado nem conferido no CI. O Kura usa o próprio `ProcessOnce`, o Nagare tem o catálogo embutido, e o job de tópicos do chart não lê o AsyncAPI.
 - **Card:** KUM-118
 - **Data:** 2026-12-17
 - **Base:** `08` (eventos e streaming), `07` (RLS por tenant), `10` (OpenAPI gerado do código com huma)
