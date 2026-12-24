@@ -1,8 +1,9 @@
 # 47: Cifra em trânsito e no disco: TLS em toda conexão, sem malha, e o Kafka com senha e permissão por serviço
 
-- **Status:** Aceito em 2026-12-24. Nada implementado ainda
+- **Status:** Aceito em 2026-12-24. Feita a 28a (borda e Postgres)
 - **Testado antes de escrever (2026-12-24):** num Redpanda 26.3.2 em container, TLS com SCRAM-SHA-512, permissão por prefixo de tópico, troca do certificado sem reiniciar e a porta administrativa com TLS e senha. Custo do TLS em Go, num laço local. O resto é leitura de código e de documentação
-- **Não testado:** nada disto num cluster, nem em nuvem. Cada entrega traz o próprio teste
+- **Testado no k3d (2026-12-24, 28a, `local/tls-test.sh` no `kumi-gitops`):** Postgres sem TLS é recusado, com outra CA ou outro nome o cliente não conecta, o Kura e o Kagi não sobem com outra CA, e a porta 80 redireciona e ainda emite o certificado, com o Pebble no lugar do Let's Encrypt
+- **Não testado:** nada em nuvem, nem com um Postgres gerenciado. Cada entrega traz o próprio teste
 - **Data:** 2026-12-24
 - **Base:** ADR 01 (o produto não confia na rede), 03 (DPoP), 08 (eventos), 35 (segredos), 36 (Postgres), 37 (observabilidade), 42 (quem pode chamar), 45 (backup), 46 (política de rede)
 - **Ajusta:** `08`, `35`, `36`, `37` e `46`, na seção "O que muda nos outros ADRs"
@@ -61,9 +62,9 @@ O `46` rejeitou a malha por falta de quem pedisse cifra entre pods. O pedido che
 |---|---|
 | CA interna | Criada pelo cert-manager em cada ambiente, 10 anos, troca só manual. O cliente BYOC pode apontar o emissor dele |
 | Certificado de serviço | ECDSA P-256, 90 dias, renovado aos 60 |
-| Quem confia | ConfigMap `kumi-ca-bundle`, nos dois namespaces, criado uma vez pelo job do `kumi-secrets` |
+| Quem confia | ConfigMap `kumi-ca-bundle`, nos dois namespaces, criado pelo job do chart `kumi-ca`, com toda CA de `versions`. Só a `active` assina |
 
-**Trocar a CA tem ordem**, porque quem só confia na antiga recusa o certificado da nova: soma a nova ao bundle e reinicia os pods em rodízio; troca o emissor e renova os certificados; tira a antiga e reinicia de novo. Não há parada. É raro, então o cliente lê a CA só ao iniciar, e não criamos recarga a quente para ela.
+**Trocar a CA tem ordem**, porque quem só confia na antiga recusa o certificado da nova: soma a nova em `versions` e reinicia os pods em rodízio; torna-a `active` e renova os certificados; tira a antiga e reinicia de novo. Não há parada. É raro, então o cliente lê a CA só ao iniciar, e não criamos recarga a quente para ela.
 
 **`trust-manager` fica de fora por ora.** Ele distribuiria o bundle, mas [a própria documentação](https://cert-manager.io/docs/trust/trust-manager) manda copiar a raiz à mão antes de trocá-la, que é o passo que importa, e [o recurso dele está para ser substituído](https://cert-manager.io/announcements/2025/09/05/trust-manager-clusterbundle-future). Volta quando houver mais de uma CA ou mais namespaces.
 
@@ -90,7 +91,7 @@ O Mado não usa o Kafka. Tudo é negado até uma linha abrir. `R` lê, `W` escre
 | `collector` | `W kumi.access.v1` | nenhum | nenhum |
 | `provision`, `restore` | administração, só enquanto o job ou a restauração roda | | |
 
-Comuns: `kanri.tenant.v1`, `kagi.access.v1`, `kagi.key.v1`, `kiroku.settings.v1`. O **Nagare não lê `kura.holder.v1`**: ele não entrega evento de titular, e agora não consegue. A tabela saiu do código; a entrega a confere contra o que cada serviço de fato abre.
+Comuns: `kanri.tenant.v1`, `kagi.access.v1`, `kagi.key.v1`, `kiroku.settings.v1`. No `kanri.tenant.v1`, também `DescribeConfigs`: o serviço confere que o tópico é compactado, e só `R` não mostra isso. O **Nagare não lê `kura.holder.v1`**: ele não entrega evento de titular, e agora não consegue. A tabela saiu do código; a entrega a confere contra o que cada serviço de fato abre.
 
 - **Onde mora:** uma lista em `kumi-provision`, ao lado da de tópicos. O job cria usuários e ACLs e remove a ACL que saiu da lista. No Kafka gerenciado, a mesma lista é o que o cliente aplica.
 - **Trocar a senha sem parada:** cada serviço tem dois usuários possíveis, `kura-a` e `kura-b`, com as mesmas ACLs. Cria o outro, troca o Secret, reinicia em rodízio, apaga o antigo.
@@ -206,8 +207,8 @@ Os números são os do roadmap. Cada linha é uma thread por repositório de cad
 | 1 | 28a: borda, Postgres | `kumi-helm`, `kumi-gitops` | O `46` na `develop` | A porta 80 só redireciona e ainda emite certificado; conexão sem TLS ao Postgres é recusada; com outra CA o serviço não conecta |
 | 2 | 11a: cliente Kafka e servidor e cliente TLS nas libs | `libs` | Vez na fila das libs | Testes com Redpanda real, com TLS, senha errada e ACL; certificado trocado em uso sem reiniciar |
 | 3 | Serviços sobem a versão das libs | os seis serviços e o Mado | 11a, e a fila de cada repositório | Sem as variáveis novas, tudo funciona como antes; com elas, fala TLS. Nenhum serviço recusa iniciar ainda |
-| 4 | 11b: Kafka e telemetria | `kumi-helm`, `kumi-gitops` | 3 | Um teste como o `network-test.sh` prova: sem senha, recusado; cada usuário abre só o que a tabela diz; Collector sem token recusa; a porta administrativa recusa sem senha; três brokers conversam por mTLS. A recusa de iniciar liga aqui para o Kafka e o Postgres |
-| 5 | 29: TLS entre serviços | `kumi-helm`, `kumi-gitops` | 11b | Login, lançamento, webhook e trilha funcionam; captura de tráfego sem texto legível; certificado renovado em uso sem reiniciar; troca de CA ensaiada sem erro. A recusa de iniciar liga aqui para HTTP |
+| 4 | 11b: Kafka e telemetria | `kumi-helm`, `kumi-gitops` | 3 | Um teste como o `network-test.sh` prova: sem senha, recusado; cada usuário abre só o que a tabela diz; Collector sem token recusa; a porta administrativa recusa sem senha; três brokers conversam por mTLS |
+| 5 | 29: TLS entre serviços | `kumi-helm`, `kumi-gitops` | 11b | Login, lançamento, webhook e trilha funcionam; captura de tráfego sem texto legível; certificado renovado em uso sem reiniciar; troca de CA ensaiada sem erro. A recusa de iniciar liga aqui, para tudo: uma chave só. Antes, o próprio broker e o próprio Postgres já recusam |
 | À parte | 28b: e-mail | `kagi` | A entrega 6 sair do Kagi | Servidor sem STARTTLS: erro claro e nada enviado |
 | À parte | 28c: conferência do disco | `kumi-gitops` | Nada | O script reprova um volume sem cifra. Exige uma conta de nuvem para testar |
 
