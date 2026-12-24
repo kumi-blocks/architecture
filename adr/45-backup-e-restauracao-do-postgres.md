@@ -105,7 +105,7 @@ O grupo dos nomes (`kiroku-directory`, `27`) volta ao **início** do tópico, qu
 **Até onde a republicação cobre:**
 
 - O outbox guarda por 7 dias o que publicou. O banco restaurado tem os 7 dias **anteriores a T**, porque a limpeza só roda com o serviço no ar. Então a idade de T não limita a republicação: uma cópia de 20 dias atrás também republica.
-- O limite é o **atraso do consumidor em T**. A margem padrão é de 10 minutos. Se um consumidor estava mais atrasado que isso, use `MARGIN` maior, até 7 dias. O inbox guarda 30 dias, então repetir é seguro. Além de 7 dias de atraso, o evento não está em lugar nenhum.
+- O limite é o **atraso do consumidor em T**. A margem padrão é de 10 minutos. Se um consumidor estava mais atrasado que isso, use `MARGIN` maior, até 7 dias. O inbox guarda 60 dias (`15`), então repetir é seguro. Além de 7 dias de atraso, o evento não está em lugar nenhum.
 - O que depende de T recente é o Kafka. Com **T há mais de 7 dias**, o tópico já não tem os primeiros eventos depois de T: a listagem abaixo sai incompleta, e o script avisa, e o Kiroku, se também voltou, fica com um buraco entre T e 7 dias atrás. A decisão 5 evita o segundo caso. Para o primeiro, o cluster antigo ainda tem os lançamentos: compare os dois bancos antes de apagá-lo.
 
 ### Eventos do que não existe mais
