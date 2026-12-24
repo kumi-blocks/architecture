@@ -40,7 +40,7 @@ Não há cliente em produção: nenhum dado foi afetado, e dá para mudar os con
 Também rejeitadas:
 
 - **Um job central com acesso aos bancos:** junta numa credencial o poder que o ADR 07 separou e copia o schema de cada serviço para fora dele.
-- **Cifrar por tenant e destruir a chave:** o ADR 33 já recusou para o arquivo. No Postgres, os dados não são cifrados por tenant hoje, e cifrar documento, nome e valores tiraria índice e busca do Kura.
+- **Cifrar por tenant e destruir a chave:** o ADR 33 já recusou para o arquivo. No Postgres, os dados não são cifrados por tenant hoje, e cifrar documento, nome e valores tiraria índice e busca do Kura. O `48` cifra só CPF e CNPJ, com índice cego, e não usa a chave para apagar.
 - **Um tópico só para ordens:** seria um segundo estado do tenant, com outra ordem de entrega. No registro, "está em remoção" chega junto com o estado que o `Gate`, os loops e os consumidores já leem.
 
 ### Remoção automática ou aprovada
@@ -157,6 +157,7 @@ A simulação usa as mesmas classes e filtros da remoção e troca só o `DELETE
 | **Kagi** | Pessoas, senhas e fatores, apps e segredos, sessões e tokens, provedores e vínculos de SSO, convites, recuperações, domínios, logos | `tenants` (estado, versão, datas) | Impede recriar a organização |
 | | | **H** `audit_log` (ids, IP, ação) | O Marco Civil pede 6 meses de registros de acesso, mais que os 90 dias. A tabela também recusa `DELETE` por trigger |
 | **Kura** | Respostas de idempotência, fila do controle, `inbox` e `outbox` já publicado | **H** Todo o resto: lançamentos, contas, saldos, holds, fechamentos, titulares, catálogo e modelo de leitura | Pode haver dever de guarda do cliente regulado. O modelo de leitura não pode ser refeito, porque os tópicos só têm 7 dias |
+| **Kura**, com a entrega 30 (`48`) | nada | `holder_documents` sai com os titulares; `tenant_keys` sai por último | Sem a chave do tenant, o documento retido não se lê |
 | **Mamori** | Pedidos completos, reservas, contadores, simulações, `outbox` já publicado | **H** Decisões, revisões, políticas e versões, contextos | Explicam por que uma transação passou ou foi barrada. O motivo de uma revisão é texto livre e pode ter dado pessoal |
 | **Nagare** | Tudo: assinaturas, URLs, segredos, eventos, entregas, contadores | Nada | É cópia ou configuração sem uso após o encerramento |
 | **Kiroku, Postgres** | Entradas, cabeças, checkpoints, estados de alvo, nomes de atores, configuração, exportações | Nada | A trilha de mudanças continua no arquivo |

@@ -19,6 +19,7 @@
 | Senha dos dois operadores da configuração | Kagi (`KAGI_BOOTSTRAP_ADMIN_PASSWORD`, `KAGI_BOOTSTRAP_SECOND_OPERATOR_PASSWORD`) | texto |
 | Anéis de assinatura `kumi-access`, `kumi-access-id-token`, `mado-client`, `kanri-client`, `kiroku-checkpoint` | Kagi, Mado, Kanri, Kiroku | EC P-256 em PKCS#8 PEM |
 | Chaves de cifra `kagi-cipher`, `mado-sessions`, `nagare-webhook-secrets` | Kagi, Mado, Nagare | 32 bytes em base64 |
+| Chave de cifra `kura-holders`, com a entrega 30 (`48`) | Kura | 32 bytes em base64 |
 | Credencial de object storage por serviço | Kagi, Kiroku | par de chaves S3 (só onde não há identidade de workload) |
 | Licença e `tenants.json` | Kura, Mamori, Nagare | não é segredo (ADR 22) |
 

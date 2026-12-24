@@ -1,6 +1,6 @@
 # 48: CPF e CNPJ cifrados no Kura, com índice cego para achar e não repetir
 
-- **Status:** Proposto em 2026-12-24. O desenho foi avaliado; falta o dono responder às duas perguntas do fim. Não implementar antes disso
+- **Status:** Aceito em 2026-12-24. Nada implementado ainda: é a entrega 30, depois da 3.6 do ADR 43 e da entrega 19
 - **Não testado:** nada foi implementado. A checagem da migração foi testada num Postgres 18, e o custo da cifra foi medido isolado; o do KMS não
 - **Data:** 2026-12-24
 - **Base:** ADR 07 (RLS), 08 (eventos), 23 (trilha), 33 (arquivos), 35 (segredos), 43 (Mamori), 44 (remoção de dados), 45 (backup), 47 (cifra em trânsito e no disco)
@@ -218,7 +218,7 @@ A ordem 2 vem antes da 4 porque, no meio do caminho, o Kiroku precisa aceitar o 
 - **`44`:** duas tabelas do Kura ganham classe de remoção.
 - **`45`:** uma linha nova na tabela de chaves perdidas.
 
-## Perguntas ao dono
+## O que o dono decidiu (2026-12-24)
 
-1. **O nome do titular fica sem cifra por campo?** Recomendo sim, para manter a busca por nome.
-2. **Pode quebrar o evento `kura.holder.v1` sem criar um `v2`?** Recomendo sim, enquanto não houver cliente.
+1. **O nome do titular fica sem cifra por campo**, para manter a busca por parte do nome. O custo aceito: um vazamento do banco mostra nome e saldo juntos.
+2. **O evento `kura.holder.v1` muda sem criar um `v2`**, enquanto não houver cliente.

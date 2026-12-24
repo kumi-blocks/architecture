@@ -57,6 +57,7 @@ No BYOC com banco gerenciado, vale o backup da nuvem, com os requisitos da seç�
 | Senhas de banco | O `kumi-provision` aplica as novas | Sim, sozinho |
 | `nagare-webhook-secrets` | Nenhum webhook é assinado; cada cliente rotaciona o segredo | Só com a chave |
 | `kagi-cipher` | Segundo fator (TOTP) e segredos dos provedores de login ilegíveis; cada pessoa e cada tenant os cadastra de novo | Só com a chave |
+| `kura-holders`, com a entrega 30 (`48`) | Todo CPF e CNPJ de titular ilegível. Lançamentos, saldos e nomes continuam certos | Só com a chave |
 | `kumi-access.pem` | Tokens emitidos deixam de valer; as pessoas entram de novo | Sim, com chave nova |
 | `kiroku-checkpoint.pem` | As assinaturas antigas só conferem com a parte pública guardada | Só para o que vier |
 | `mado-sessions` | As pessoas entram de novo | Sim |
