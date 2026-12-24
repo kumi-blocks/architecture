@@ -67,6 +67,6 @@ Os roles agora são por produto (`kura_owner`, `kura_app`, `kura_jobs`, `kagi_ow
 
 ## Perguntas abertas (só o dono decide)
 
-1. **Backup do dev:** nenhum (recomendado; o dev é recriável e o dono recarrega os dados) ou o backup do CloudNativePG num bucket.
-2. **Postgres do BYOC sem gerenciado:** oferecer o CloudNativePG com três instâncias e backup como caminho suportado (recomendado) ou exigir o gerenciado.
+1. ~~Backup do dev.~~ Respondida pelo `45`: ligado no dev e no local, para o caminho ser exercitado.
+2. ~~Postgres do BYOC sem gerenciado.~~ Respondida pelo `45`: o CloudNativePG com três instâncias e backup é suportado.
 3. **Kanri e Mado com dono e aplicação separados**, como os produtos (recomendado, numa mudança dos serviços).

@@ -48,5 +48,6 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [42](adr/42-padrao-unico-de-acesso.md) | Um padrão único de acesso: cada escopo diz quem pode chamar e sobre o tenant de quem |
 | [43](adr/43-mamori-controle-de-transacoes.md) | Mamori, controle de transações: regras, limites com reserva por HTTP e revisão com o dinheiro reservado |
 | [44](adr/44-remocao-dos-dados-de-um-tenant-encerrado.md) | Remoção dos dados de um tenant encerrado: o Kanri ordena, cada serviço simula, apaga e confirma, e duas pessoas aprovam |
+| [45](adr/45-backup-e-restauracao-do-postgres.md) | Backup e restauração do Postgres: cópias travadas por 30 dias, perda de até 5 minutos, retorno em até 1 hora, e o que fazer com os eventos |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.
