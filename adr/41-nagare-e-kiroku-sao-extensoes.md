@@ -5,6 +5,7 @@
 - **Base:** ADR 08, 09, 13, 15, 18, 21, 23, 25, 32, 39 (licença) e 40 (MFA recente)
 - **Ajusta:** `04` e `09` (produtos vendidos sozinhos), `13` (registro de tenants), `23` (tabela "no SaaS sempre ligado" e a remoção do `audit_log` do Kagi), `25` seção 3 (o que o Nagare ingere), `32` (página de produtos sem liga/desliga)
 - **Ajustado por:** `42` seção 3 (a regra da seção 7, de que só o app do Kanri aplica o estado de um tenant, vira declaração do escopo)
+- **Emenda (2026-12-24, ADR 44):** os atos da remoção dos dados de um tenant ficam só na trilha da plataforma, ao contrário da seção 7. A partir da ordem de apagar, nenhum evento do tenant é aceito, nem os fatos do Kanri da seção 6 nem os casos de dúvida da seção 3.
 
 ## Contexto
 

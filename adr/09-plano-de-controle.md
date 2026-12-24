@@ -7,6 +7,7 @@
 - **Vizinho:** `08-eventos-e-streaming.md`, escrito ao mesmo tempo (lido antes de fechar; ver "Alinhamento com o `08`")
 - **Ajustado por:** `39` (rotas de licença, `kind` do tenant, `tenants.json` conferido contra a licença), `40` (app não escreve contrato nem plano) e `41` (extensões no registro).
 - **Emenda (2026-12-22, ADR 42):** `kagi:tenants:write` virou `kagi:tenants:apply` (o Kanri aplica o estado) e `kagi:domains:release` (um operador libera um domínio). O texto abaixo usa o nome antigo.
+- **Emenda (2026-12-24, ADR 44):** `closed` deixa de ser final até a ordem de apagar os dados: dois operadores podem reabrir. O tombstone só sai depois de todos os serviços confirmarem a remoção, e não só pelo prazo. A exportação durante os 90 dias ainda não existe.
 
 ## Contexto
 

@@ -5,6 +5,7 @@
 - **Base:** ADRs 07, 09 (BYOC sem plano de controle), 21, 22, 23 (seções 6, 8, 10 e 14), 25, 31 (o Kagi é dono do código; dado da Kumi é coluna) e 32 (resposta 6: a marca aparece dentro do console); a porta `kumi-keys` como modelo de lib com provedores; o código do branch `kum-129-mado` (`kiroku`, `kagi`, `mado`, `libs`); o card KUM-44 do Kura.
 - **Ajusta:** `23` seção 10 (um bucket só com object lock para arquivo e exportação; `minio-go` direto no Kiroku); `32` resposta 6 e a página Marca do Mado (o logo deixa de ser uma URL digitada e passa a ser um arquivo enviado).
 - **Não muda:** o formato do arquivo mensal e do manifesto, a cadeia, o `/verify`, as rotas de exportação do Kiroku e o proxy genérico do Mado.
+- **Emenda (2026-12-24, ADR 44):** o logo de um tenant encerrado sai na remoção coordenada pelo Kanri. O relógio próprio do Kagi (`KAGI_TENANT_PURGE_AFTER`) e o fato `tenant.purged` da nota do fim deixam de existir quando ela for implementada. A resposta 2 não muda.
 
 ## Contexto
 

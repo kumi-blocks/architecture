@@ -1,6 +1,6 @@
 # 44: Remoção dos dados de um tenant encerrado
 
-- **Status:** Proposto em 2026-12-24. Nada implementado
+- **Status:** Aceito em 2026-12-24. Nada implementado. O parecer jurídico da seção 5 continua pendente
 - **Data:** 2026-12-24
 - **Base:** ADR 07 (RLS), 08 (eventos), 09 (U4: 90 dias), 13, 21, 23, 33 (resposta 2), 36, 39, 40, 41, 42 e 43
 - **Ajusta:** `09` seção 2 e `13` seção 2 (`closed` deixa de ser final até a remoção começar; o tombstone só sai depois das confirmações), `21` (qual papel do banco apaga), `33` (o Kagi deixa de apagar o logo por relógio próprio), `41` seção 7 (os atos da remoção ficam só na trilha da plataforma)
@@ -57,13 +57,15 @@ O ADR 13 deixa o `worker` agir sozinho no fim do prazo. **Muda para duas pessoas
 |---|---|---|
 | Dia 0 | `closed` | Como hoje: acesso cortado, tokens revogados. Nada é apagado, exceto o contato de recuperação no Kagi, que já sai no encerramento |
 | Dia 75 | `simulating` | O Kanri ordena a simulação. Cada serviço conta e publica o relatório |
-| Dia 75 a 90 | `awaiting_approval` | Um operador aprova o relatório, um segundo confirma. Alerta no dia 85 |
-| Dia 90, com aprovação | `erasing` | O Kanri ordena a remoção. **Ponto sem volta** |
+| Dia 75 a 89 | `awaiting_approval` | Um operador aprova o relatório, um segundo confirma. Alerta no dia 85 |
+| Dia 89, com aprovação | `draining`, 24 h ou mais | O Kanri ordena o escoamento: nada novo nasce, e o que já existe termina de ser publicado e lido. Nada é apagado |
+| Dia 90, com todos escoados | `erasing` | O Kanri ordena a remoção. **Ponto sem volta** |
 | Todos confirmaram | `quarantine`, 31 dias | O tenant continua no registro, para que consumidores recusem eventos atrasados. No fim, cada serviço conta de novo |
 | Segunda confirmação | `removed` | Tombstone, `removed_at` e o registro final na trilha da plataforma |
 | Fim da remoção + retenção de backup | — | As cópias venceram. A data vai no registro final |
 
-- Sem aprovação no dia 90, nada é apagado: a fase fica em `awaiting_approval`, com alerta crítico. A remoção começa quando a segunda pessoa confirmar.
+- Sem aprovação no dia 89, nada é apagado: a fase fica em `awaiting_approval`, com alerta crítico. O escoamento começa quando a segunda pessoa confirmar.
+- **Toda transição é atômica.** Aprovar, reabrir, pausar e as passagens de fase do `worker` abrem uma transação, travam a linha do tenant (`LockTenant`, como o encerramento já faz), conferem a fase e gravam a nova com o evento do registro no outbox. Entre uma reabertura e a segunda aprovação, ou entre uma reabertura e a ordem de apagar, **só uma vence**: a outra espera a trava, encontra outra fase e responde 409. O registro tem uma partição, então os serviços veem as versões na mesma ordem.
 - **Por que 31 dias:** é mais que a maior retenção de tópico declarada no código (30 dias, a DLQ do Kiroku). Uma retenção maior num tópico com dado de tenant obriga a subir a quarentena.
 - `tenants` do Kanri ganha a fase e uma tabela `tenant_erasures` guarda relatórios, aprovações e confirmações, sem dado pessoal além do `sub` dos operadores.
 
@@ -76,9 +78,9 @@ O registro ganha um bloco opcional. O leitor atual ignora campo desconhecido, en
 "erasure": {"id": "0199…", "mode": "simulate"}
 ```
 
-`mode` é `simulate`, `erase` ou `verify`. Cada troca sobe a `version`. O Kagi, que não lê o registro, recebe o mesmo bloco no `PUT /v1/tenants/{id}`.
+`mode` é `simulate`, `drain`, `erase` ou `verify`. Cada troca sobe a `version`. O Kagi, que não lê o registro, recebe o mesmo bloco no `PUT /v1/tenants/{id}`.
 
-Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno `<serviço>.erasure.v1`, pelo outbox:
+Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno `<serviço>.erasure.v1`, pelo outbox. **A linha é gravada no tenant da plataforma**, com o tenant removido só no corpo: a remoção apaga o outbox do tenant, e a resposta não pode sair junto nem depender do relay dele. O relay de cada serviço passa a rodar também para o tenant da plataforma, que hoje o Kura, o Nagare e o Mamori pulam.
 
 ```json
 {"erasure_id": "0199…", "tenant_id": "5d1c…", "mode": "erase", "result": "done",
@@ -94,10 +96,20 @@ Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno 
 
 ### 3. Como um serviço apaga
 
-1. **Para o que escreve.** Com `erase`, os loops do tenant não rodam (fechamento diário e expiração de holds inclusive), e os consumidores descartam os eventos dele pelos cabeçalhos. A regra vem antes das exceções do ADR 41, inclusive a que sempre aceita fatos do Kanri. Isso fica na `kumi-tenancy`, em `Registry.Admits` e numa lista de tenants em operação para os supervisores.
-2. **Confere os bloqueios:** outbox com evento por publicar, mês da trilha por arquivar, bucket inacessível. Havendo um, responde `blocked` com o motivo e tenta de novo. Não apaga parte de uma classe bloqueada.
+1. **Escoa (`drain`).** Param os loops que criam dado de negócio e continuam os que esvaziam, como na tabela abaixo. Os consumidores ainda aceitam eventos do tenant, para o Kura projetar e o Kiroku registrar o que o próprio tenant publicou por último. O serviço confirma quando o outbox do tenant está vazio.
+2. **Fecha a entrada (`erase`).** O Kanri só ordena 24 horas depois da última confirmação, com os grupos de consumo sem atraso. A partir daí os consumidores descartam os eventos do tenant pelos cabeçalhos. Essa regra vem antes das exceções do ADR 41, inclusive a que sempre aceita fatos do Kanri, e fica em `Registry.Admits`, na `kumi-tenancy`. Se ainda houver bloqueio (mês da trilha por arquivar, bucket inacessível), o serviço responde `blocked` para aquela classe, apaga as outras e tenta de novo.
 3. **Apaga em lotes curtos**, uma transação por lote, das tabelas filhas para as mães. Objetos primeiro, linhas que apontam para eles depois: uma queda no meio não deixa objeto sem dono.
 4. **Conta o que sobrou** e responde.
+
+| Serviço | Para em `drain` | Continua em `drain` | Continua em `erase` |
+|---|---|---|---|
+| Kura | agendador, expiração de holds, fechamento diário | relay, projeção, expurgo de idempotência | nada do tenant |
+| Mamori | expiração de decisões, simulações | relay, limpeza | nada do tenant |
+| Nagare | `dispatch`, `rewrap` | relay, limpeza | nada do tenant |
+| Kiroku | geração de exportações | ingestão, relay, checkpoint, arquivo, retenção | **checkpoint e arquivo**, até o último mês ser arquivado |
+| Kagi | nada: a organização já está desativada | relay | nada do tenant |
+
+O loop da remoção e o relay do tenant da plataforma rodam sempre. Assim nenhum bloqueio depende de um loop parado: o outbox esvazia antes de `erase`, e o arquivo da trilha segue até acabar. Um evento que o relay desistiu de publicar também bloqueia, com alerta, e a operação o recoloca na fila (`outbox requeue`, ADR 15).
 
 **Idempotência.** Não há cursor guardado: o progresso é o que ainda existe. Repetir continua de onde parou, e repetir depois do fim apaga zero. Uma tabela local `tenant_erasures`, por `erasure_id`, guarda só quando simulou e o que respondeu. Duas réplicas se excluem com um advisory lock por tenant.
 
@@ -149,7 +161,7 @@ A simulação usa as mesmas classes e filtros da remoção e troca só o `DELETE
 | **Kanri** | Pedidos de encerramento e reabertura | Tenant, contrato, licenças e o registro da remoção | Prova do contrato e da própria remoção. `licenses` só aceita acréscimo |
 | **Mado** | Sessões, que vencem em 8 h | Nada | — |
 
-**Trilha.** `purge_entries` só apaga mudança já arquivada, e o arquivo só grava mês fechado. Essa regra não muda: se houver entrada do mês corrente, o Kiroku responde `blocked` até o mês virar e ser arquivado, cerca de um mês no pior caso. Os outros serviços não esperam por ele; a quarentena, sim. A trilha do cliente recebe fatos até a ordem de apagar, para não ficar com um buraco se ele reabrir, mas os atos da remoção vão só para a da plataforma: não criam entrada nova, e o cliente encerrado não lê mais a dele. Um tenant com mudanças na trilha e sem bucket de arquivo fica `blocked`: no SaaS, o bucket passa a ser obrigatório.
+**Trilha.** `purge_entries` só apaga mudança já arquivada, e o arquivo só grava mês fechado. Essa regra não muda: se houver entrada do mês corrente, o Kiroku responde `blocked` até o mês virar e ser arquivado, cerca de um mês no pior caso. Os outros serviços não esperam por ele; a quarentena, sim. A trilha do cliente recebe fatos até `erase`, para não ficar com um buraco se ele reabrir, mas os atos da remoção vão só para a da plataforma: não criam entrada nova, e o cliente encerrado não lê mais a dele. Um tenant com mudanças na trilha e sem bucket de arquivo fica `blocked`: no SaaS, o bucket passa a ser obrigatório.
 
 **Fim da retenção do arquivo.** Hoje ninguém apaga o arquivo vencido. O Kiroku responde com a maior data de retenção, e o Kanri a guarda. Nessa data, o Kanri abre outra remoção para o mesmo tenant, só para o Kiroku e só com a classe do arquivo, pelo mesmo caminho e com as mesmas aprovações. O mesmo vale para o que o Kura e o Mamori retiveram, quando o jurídico der um prazo.
 
@@ -164,6 +176,18 @@ A simulação usa as mesmas classes e filtros da remoção e troca só o `DELETE
 | Valkey | Nada: contadores de rate limit vencem sozinhos |
 | Logs e traces | Levam o `tid`, não devem levar dado pessoal, e vencem pela retenção do ambiente, que a produção precisa declarar |
 
+**O que se pode prometer ao cliente.** "Apagamos tudo em 90 dias" é falso. O texto correto, até o parecer jurídico:
+
+| Dado | Quando sai |
+|---|---|
+| Pessoas, acessos, webhooks e o que mais a tabela dá como apagado | A remoção **começa** 90 dias depois do encerramento e costuma acabar no mesmo dia |
+| Trilha de auditoria consultável | Até cerca de um mês depois disso, porque o último mês precisa fechar e ser arquivado: perto de 120 dias no pior caso normal |
+| Cópias em backup | Até 35 dias depois de cada item acima |
+| Arquivo da trilha | No fim da retenção configurada, 5 anos por padrão |
+| Lançamentos, titulares e o resto do Kura, decisões do Mamori e registros de acesso do Kagi | Ficam retidos, sem data, até o parecer jurídico |
+
+O registro final traz as datas verdadeiras de cada linha, e é ele que se envia ao cliente. Um bloqueio ou uma aprovação atrasada muda essas datas e gera alerta.
+
 ### 6. Backups
 
 Não se edita backup para tirar um cliente. A regra tem três partes:
@@ -176,7 +200,7 @@ Não se edita backup para tirar um cliente. A regra tem três partes:
 
 ### 7. Voltar atrás
 
-`closed` deixa de ser final. **Até a ordem de apagar**, dois operadores reabrem o tenant, que volta para `suspended`, nunca direto para `active`: a reativação é um segundo ato, depois de conferir contrato e acesso. A simulação em curso é cancelada, e um novo encerramento conta 90 dias do zero.
+`closed` deixa de ser final. **Até a ordem de apagar**, inclusive durante o escoamento, dois operadores reabrem o tenant, que volta para `suspended`, nunca direto para `active`: a reativação é um segundo ato, depois de conferir contrato e acesso. A simulação em curso é cancelada, e um novo encerramento conta 90 dias do zero.
 
 | O que não volta com a reabertura | Por quê |
 |---|---|
@@ -216,7 +240,7 @@ Nada foi medido: não há código. Análise:
 
 1. **"O Kanri comprometido apaga todo mundo."** Ele precisa publicar `closed`, a simulação e, 72 horas depois, a ordem. Os alertas de fase e a trilha da plataforma dão três dias para agir. Não é impossível, é visível.
 2. **"Um serviço que nunca responde prende o tenant para sempre."** Prende, com alerta. Um serviço aposentado sai da lista de participantes por mudança de configuração, revisada, nunca por um botão "ignorar".
-3. **"A quarentena mantém o tenant no registro além dos 90 dias."** Mantém `tid`, estado e versão, sem dado pessoal. Tirar antes é o que faz um replay recriar dados.
+3. **"A quarentena mantém o tenant no registro além dos 90 dias."** Mantém `tid`, estado, versão e contrato, sem dado pessoal. Tirar antes é o que faz um replay recriar dados.
 4. **"A contagem zero prova que apagou?"** Prova para as tabelas declaradas; o teste de cobertura garante que todas estejam declaradas. Não prova nada sobre logs ou cópias manuais, e por isso o registro final lista só o que foi verificado.
 5. **"A promessa de 90 dias não se cumpre no Kura."** Correto, até o parecer. O registro final diz `retained` com o motivo, e o contrato com o cliente não deve prometer mais que isso.
 6. **"Fica dado de cliente sem dono no Kura, porque o tenant saiu do registro."** Ninguém o acessa por API, e o Kanri lista os tenants com retenção em aberto. É o preço de esperar o jurídico.
@@ -227,8 +251,8 @@ Nada foi medido: não há código. Análise:
 |---|---|---|---|
 | 1 | kanri | O `worker` para de publicar o tombstone só pelo prazo | Tenant vencido continua no registro, com alerta |
 | 2 | libs | Bloco `erasure` no registro, recusa em `Admits`, lista de tenants em operação, contrato do relatório, loop comum e teste de cobertura de tabelas | A conformidade cobre registro com e sem o bloco |
-| 3 | kiroku, nagare, mamori, kura, kagi | Simular, apagar, verificar e responder. No Kagi, sai o relógio do logo | Com dois tenants, o outro fica idêntico linha a linha; matar o processo entre lotes e repetir chega a zero |
-| 4 | kanri | Fases, aprovações, consumidor dos relatórios, reabertura | O tombstone só sai com todas as confirmações |
+| 3 | kiroku, nagare, mamori, kura, kagi | Simular, apagar, verificar e responder. No Kagi, sai o relógio do logo | Com dois tenants, o outro fica idêntico linha a linha; matar o processo entre lotes e repetir chega a zero; com evento no outbox e mês por arquivar ao receber a ordem, o fluxo termina sozinho |
+| 4 | kanri | Fases, aprovações, consumidor dos relatórios, reabertura | O tombstone só sai com todas as confirmações. Teste com Postgres: reabertura e segunda aprovação ao mesmo tempo, e reabertura contra a passagem para `erase`, repetidas; sempre uma vence, a outra recebe 409, e o registro publicado é o da vencedora |
 | 5 | mado | Relatório, aprovação e reabertura na área da plataforma | Dois operadores concluem o fluxo no console |
 | 6 | kumi-helm, kumi-gitops | Tópicos, ACLs, prazo de backup, passo de restauração | Uma restauração de teste não devolve um tenant removido |
 
@@ -242,12 +266,12 @@ A 1 é independente, pequena e corrige um defeito que já existe. As entregas 3 
 2. **Titulares no Kura.** Se os lançamentos ficam, nome e documento ficam junto, ou dá para trocá-los por um código?
 3. **Registros de acesso.** O Marco Civil, art. 15, pede 6 meses. Vale para a Kumi? Se valer, atinge também a retenção de 90 dias dos acessos no Kiroku, que é a mesma para clientes ativos.
 4. **Mamori.** Decisões e revisões seguem o prazo dos lançamentos ou saem aos 90 dias?
-5. **Contrato.** O texto ao cliente deve citar o arquivo da trilha, o prazo dos backups e o que fica retido.
+5. **Contrato.** O quadro "O que se pode prometer ao cliente", da seção 5, serve como cláusula?
 
-**De produto**, com a recomendação adotada neste texto:
+**De produto**, aceitas na avaliação do ADR e reversíveis enquanto não houver código:
 
-6. **Duas pessoas aprovam a remoção**, em vez de ela ser automática. Recomendado: sim.
-7. **O encerramento pode ser desfeito** até a ordem de apagar. Recomendado: sim.
+6. Duas pessoas aprovam a remoção, em vez de ela ser automática.
+7. O encerramento pode ser desfeito até a ordem de apagar.
 
 ## Consequências
 

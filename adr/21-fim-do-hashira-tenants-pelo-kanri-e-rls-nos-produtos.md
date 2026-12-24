@@ -5,6 +5,7 @@
 - **Base:** `07` (RLS), `09` (Kanri, registro, Kagi pela `/v1`), `11` (índices em tabelas particionadas), `13` (registro na `kumi-tenancy` e a ordem para tirar o Hashira), `15` (outbox e inbox da `kumi-events`), `18` (`event_counters` do Nagare)
 - **Emenda (2026-12-22):** o agendador do Kura não lança mais para um tenant que o `Gate` recusaria (`suspended`, `closed` e os outros casos). Onde a seção 3 diz que os workers rodam em todos os estados, vale a [mudança de 2026-12-22](#mudança-de-2026-12-22-o-agendador-do-kura-para-no-tenant-suspenso-ou-fechado), no fim.
 - **Emenda (2026-12-22, ADR 42):** o escopo de `PUT /v1/tenants/{tenant_id}` é `kagi:tenants:apply`, no lugar de `kagi:tenants:write`.
+- **Emenda (2026-12-24, ADR 44):** quem apaga os dados de um tenant é o papel de jobs no Kura, no Nagare e no Mamori, e o de manutenção no Kiroku, não o papel dono. Durante a remoção, os loops que criam dado de negócio param. As identidades do Kagi saem antes do tombstone, não depois.
 - **Completa:** o `13`, seção 8 ("O que falta, em ordem") e a linha "Tirar `hashira`, `provisioning`…" da seção 10
 
 ## Contexto

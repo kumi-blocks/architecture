@@ -6,6 +6,7 @@
 - **Não revê:** nada do `09`. Este ADR desce do "o quê" do `09` para o "como" da primeira versão, e registra o que fica para depois.
 - **Ajustado por:** `41` (campo `extensions` no registro), `39` (`tenants.json` conferido contra a licença; o `registry-file` dá lugar ao pacote) e `40` (`KANRI-0003` sai).
 - **Emenda (2026-12-22, ADR 42):** o escopo com que o Kanri aplica o estado no Kagi é `kagi:tenants:apply`, no lugar de `kagi:tenants:write`, e o Kanri pede o token com a própria chave (`private_key_jwt`), sem segredo. As rotas de operação aceitam só um operador, e as `self` aceitam qualquer tenant, sempre o do token. Quem recusa é a `kumi-auth`, com `KUMI-0004`, e `KANRI-0001` e `KANRI-0008` deixaram de existir.
+- **Emenda (2026-12-24, ADR 44):** na seção 2, `closed` → removido deixa de ser automático. Dois operadores aprovam a remoção, cada serviço confirma, e só então o `worker` publica o tombstone. Os dados são apagados **antes** do tombstone, não depois.
 
 ## Contexto
 
