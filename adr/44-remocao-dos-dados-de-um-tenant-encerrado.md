@@ -78,7 +78,7 @@ O registro ganha um bloco opcional. O leitor atual ignora campo desconhecido, en
 "erasure": {"id": "0199…", "mode": "simulate"}
 ```
 
-`mode` é `simulate`, `drain`, `erase` ou `verify`. Cada troca sobe a `version`. O Kagi, que não lê o registro, recebe o mesmo bloco no `PUT /v1/tenants/{id}`.
+`mode` é `simulate`, `drain`, `erase`, `paused` ou `verify`. Cada troca sobe a `version`. De `erase` em diante, a entrada do tenant fica fechada, inclusive em `paused`: sem o bloco, um serviço voltaria a aceitar eventos e a rodar loops de um tenant apagado pela metade. O Kagi, que não lê o registro, recebe o mesmo bloco no `PUT /v1/tenants/{id}`.
 
 Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno `<serviço>.erasure.v1`, pelo outbox. **A linha é gravada no tenant da plataforma**, com o tenant removido só no corpo: a remoção apaga o outbox do tenant, e a resposta não pode sair junto nem depender do relay dele. O relay de cada serviço passa a rodar também para o tenant da plataforma, que hoje o Kura, o Nagare e o Mamori pulam.
 
@@ -111,12 +111,15 @@ Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno 
 
 O loop da remoção e o relay do tenant da plataforma rodam sempre. Assim nenhum bloqueio depende de um loop parado: o outbox esvazia antes de `erase`, e o arquivo da trilha segue até acabar. Um evento que o relay desistiu de publicar também bloqueia, com alerta, e a operação o recoloca na fila (`outbox requeue`, ADR 15).
 
-**Idempotência.** Não há cursor guardado: o progresso é o que ainda existe. Repetir continua de onde parou, e repetir depois do fim apaga zero. Uma tabela local `tenant_erasures`, por `erasure_id`, guarda só quando simulou e o que respondeu. Duas réplicas se excluem com um advisory lock por tenant.
+**Idempotência.** Não há cursor guardado: o progresso é o que ainda existe. Repetir continua de onde parou, e repetir depois do fim apaga zero. Uma tabela local `tenant_erasures`, por `erasure_id` e no tenant da plataforma, guarda quando simulou, quanto havia antes do primeiro `DELETE` e o que respondeu. O número de linhas apagadas é o que havia menos o que sobrou, e por isso não muda com quedas. Uma réplica por serviço apaga por vez, com um prazo de 2 minutos que ela renova; se cair, outra assume.
+
+**Um supervisor só.** Os quatro serviços tinham cada um o seu, e dois nunca paravam o loop de um tenant que saiu. Ele passa a ser o `tenantloop` da `kumi-runtime`: cada loop declara o intervalo em cada modo (`Serving`, `Idle`, `Draining`, `Erasing`) e não roda no modo que não cita.
 
 **Travas no serviço**, para um erro do Kanri não bastar para perder dados:
 
 - só apaga com `status` = `closed` e nunca um tenant `platform`;
 - só apaga um `erasure_id` que ele mesmo simulou há 72 horas ou mais;
+- não apaga com o registro de tenants velho: uma pausa pode estar a caminho. A ordem é relida antes de cada lote;
 - a transação abre no tenant (`kumi.tenant_id`), e o `DELETE` também filtra por `tenant_id`: RLS e consulta precisam errar juntos para atingir outro cliente.
 
 **Papel do banco.** O ADR 21 previa o papel dono. No Kura, no Nagare e no Mamori, o papel de jobs já tem `DELETE`, está sob RLS e não altera schema, então basta. No Kiroku continua o papel de manutenção, o único que executa `purge_entries`.
@@ -211,7 +214,7 @@ Não se edita backup para tirar um cliente. A regra tem três partes:
 
 O Kagi, ao reativar, liga **todos** os apps do tenant, inclusive os que o cliente tinha desligado. Já acontece na suspensão; a reabertura herda, e a implementação precisa corrigir antes, guardando quem estava ligado.
 
-**Depois da ordem, não há reversão.** `reopen` responde 409. O ADR 21 já aceitou que não se restaura um cliente sozinho. Se algo sair errado no meio, a operação pode **pausar** (o Kanri tira o bloco `erasure`), o que para os lotes, mas não devolve o que saiu. Pausado, o tenant segue sem poder ser reaberto.
+**Depois da ordem, não há reversão.** `reopen` responde 409. O ADR 21 já aceitou que não se restaura um cliente sozinho. Se algo sair errado no meio, a operação pode **pausar** (o Kanri publica o `mode` `paused`), o que para antes do próximo lote, mas não devolve o que saiu. Pausado, o tenant segue sem poder ser reaberto.
 
 **Exportação.** Enquanto não houver exportação para tenant encerrado, o caminho é exportar **antes** de encerrar, ou reabrir, exportar e encerrar de novo. É pior que o que o `09` prometeu. Uma exportação completa por produto pede ADR próprio.
 
