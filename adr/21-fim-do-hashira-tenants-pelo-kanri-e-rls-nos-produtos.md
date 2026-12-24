@@ -1,6 +1,6 @@
 # 21: Fim do Hashira: tenants pelo Kanri e dados por RLS nos produtos
 
-- **Status:** Proposto em 2026-12-17 (KUM-126)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-126). Implementado. Pendente: `lock`/`unlock` no Kagi e apagar os dados de um tenant encerrado nos produtos
 - **Data:** 2026-12-17
 - **Base:** `07` (RLS), `09` (Kanri, registro, Kagi pela `/v1`), `11` (índices em tabelas particionadas), `13` (registro na `kumi-tenancy` e a ordem para tirar o Hashira), `15` (outbox e inbox da `kumi-events`), `18` (`event_counters` do Nagare)
 - **Emenda (2026-12-22):** o agendador do Kura não lança mais para um tenant que o `Gate` recusaria (`suspended`, `closed` e os outros casos). Onde a seção 3 diz que os workers rodam em todos os estados, vale a [mudança de 2026-12-22](#mudança-de-2026-12-22-o-agendador-do-kura-para-no-tenant-suspenso-ou-fechado), no fim.
@@ -118,14 +118,14 @@ Entram: `tenancy.IDResolver`, `registry.Registry.ListTenants` (todos os tenants,
 - `TENANCY_FEED` é obrigatório. Dev e testes usam o arquivo.
 - O Nagare ganha papel de jobs e a política com falha fechada.
 - A `kumi-tenancy` fica com `tenancy` (o `Tenant`, o contexto e o middleware) e `registry`.
-- O Kagi tem o `PUT /v1/tenants/{id}`; `lock`/`unlock` e o corte de escopos por produto continuam em aberto.
+- O Kagi tem o `PUT /v1/tenants/{id}`; `lock`/`unlock` continua em aberto. O corte de escopos por produto contratado veio depois, com o `26` (`CheckContracted`).
 - O chart do ambiente de dev precisa do arquivo de tenants e das variáveis novas antes do próximo deploy.
 
 ### Como ficou (2026-12-17)
 
 - **Kagi.** `PUT /v1/tenants/{tenant_id}` só aceita token do tenant de plataforma (outro tenant: 403 `KUMI-0004`) e recusa o próprio tenant de plataforma como alvo (409 `KUMI-0006`), para um `suspended` por engano não trancar os operadores. Versão menor que a aplicada: 409 `KAGI-0009` com `applied_version`; igual: 200 sem efeito. O Casdoor muda primeiro e o registro depois, sob o lock da linha; uma falha deixa o registro para trás e o reconciliador do Kanri reaplica. A migração `00003` aceita os quatro estados, cria `products text[]` e renomeia `status_version` para `version`. O catálogo de escopos troca o módulo `hashira` pelo `kanri`. O tenant de plataforma vem de `TENANCY_TENANT_ID` e o schema de `DATABASE_SCHEMA`. Os comentários da migração `00001`, já aplicada, ainda citam o Hashira e ficam como histórico.
 - **Kura.** O rótulo `db_schema` das métricas de holds, agendador e fechamento passa a `tenant_id`. Com o `FORCE ROW LEVEL SECURITY`, nem o dono vê as linhas da partição `DEFAULT`; o mantenedor de partições conta o que há nela por `ANALYZE` e `reltuples`, exato enquanto a tabela cabe na amostra, o que basta para o alerta "maior que zero".
-- **Nagare.** O papel de jobs (`nagare_jobs`) roda `dispatch`, `cleanup` e `rewrap`; a ingestão fica no papel da API, como a projeção do Kura. O Nagare não tem relay de outbox.
+- **Nagare.** O papel de jobs (`nagare_jobs`) roda `dispatch`, `cleanup` e `rewrap`; a ingestão fica no papel da API, como a projeção do Kura. O Nagare não tinha relay de outbox; ganhou um com o `23`.
 - **Fora dos repositórios deste card, antes do próximo deploy no ambiente de dev:** regras e testes do Prometheus do Kura com `tenant_id` no lugar de `db_schema`; o papel `nagare_jobs` no bootstrap do Postgres; nos charts, `DATABASE_SCHEMA`, `TENANCY_FEED=file`, o `tenants.json` montado em `/etc/kumi/tenancy/` e `NAGARE_JOBS_DATABASE_URL`; no Kagi, `DATABASE_SCHEMA` no lugar de `TENANCY_MODE` e `TENANCY_SCHEMA`.
 
 ### Mudança de 2026-12-22: o agendador do Kura para no tenant suspenso ou fechado

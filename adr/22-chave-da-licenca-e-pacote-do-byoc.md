@@ -1,6 +1,6 @@
 # 22: Chave de assinatura da licença e pacote do BYOC
 
-- **Status:** Proposto em 2026-12-17 (KUM-123)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-123). A chave existe e a pública está embutida na `kumi-license`. Pendente: a chave de reserva (`39`, seção 3), a assinatura pelo Kanri com o Transit e o OpenBao em produção
 - **Data:** 2026-12-17
 - **Base:** ADR 04 seção 6 (licença), ADR 09 seção 5 (pacote do BYOC), ADR 12 (`kumi_dev`), ADR 13 seção 9 (`tenants.json`), ADR 21 (registro por arquivo no BYOC)
 - **Completa:** o "Pendente" da `kumi-license` e a linha "Emissão de licença no Kanri" do ADR 13 seção 10
@@ -10,7 +10,7 @@
 
 O que existe no código (lido nesta sessão):
 
-- `libs/kumi-license/go/license`: formato JWS ES256 (`typ: kumi-license+jwt`, `kid` = thumbprint RFC 7638), `Issue(ctx, Signer, License)`, `Verifier`, `Checker` e `trusted_keys.json` embutido por `go:embed`, **vazio**. Com o arquivo vazio, `NewVerifier` falha e nenhum produto pode ligar o `Checker` fora do `kumi_dev` (ADR 12).
+- `libs/kumi-license/go/license`: formato JWS ES256 (`typ: kumi-license+jwt`, `kid` = thumbprint RFC 7638), `Issue(ctx, Signer, License)`, `Verifier`, `Checker` e `trusted_keys.json` embutido por `go:embed`, **vazio** quando este ADR foi escrito. Com o arquivo vazio, `NewVerifier` falha e nenhum produto pode ligar o `Checker` fora do `kumi_dev` (ADR 12).
 - `libs/kumi-license/cmd/kumi-license`: uma CLI que já assina, com a chave vinda de `LICENSE_SIGNING_KEY` (PEM na variável de ambiente) ou da porta `kumi-keys` (`local`, `vault`, `aws`). O binário compilado (15 MB) estava commitado.
 - `libs/kumi-tenancy/go/registry`: o `FileFeed` lê o `tenants.json` do BYOC (`TENANCY_FEED=file`, `TENANCY_FEED_FILE`, padrão `/etc/kumi/tenancy/tenants.json`), uma lista JSON de `registry.Record`. Ninguém gera esse arquivo hoje.
 - O Kanri é Go e vai emitir licenças no SaaS (`POST /v1/licenses`, `kanri:licenses:issue`), assinando pela porta `kumi-keys` (ADR 04).
@@ -147,7 +147,7 @@ kumi-license verify -file ./acme-prod/license.jwt [-trusted-keys keys.json]
 - `libs/kumi-license/cmd/kumi-license` sai (com o binário commitado). A lib fica só com o formato, a verificação e o `Checker`.
 - `tools/kumi-license` é um módulo novo, com `replace` para as libs como o Kanri. Ele entra no `GO_TOOLS` do `tools/Makefile`.
 - `LICENSE_SIGNING_KEY` e o provedor `aws` saem da CLI.
-- `trusted_keys.json` continua vazio até quem opera gerar a chave real e commitar a pública (passo a passo no README da `tools/kumi-license`). Até lá, só binários `kumi_dev` ligam o `Checker`.
+- `trusted_keys.json` tem uma chave desde 2026-12-18, então os binários de produção ligam o `Checker`. Falta a segunda, de reserva: até ela existir, perder a primeira deixa a Kumi sem como emitir licença que as versões já instaladas aceitem.
 
 ## Para depois
 

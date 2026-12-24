@@ -4,6 +4,8 @@
 - **Data:** 2026-12-22
 - **Base:** ADR 02 (dono de cada validação), 03 (D8), 08 seção 8, 09, 16 (DPoP e MFA), 26, 29, 32 (escopos declarados no contrato), 35, 40 (marcas impostas pela API) e 41
 - **Ajusta:** `03` D8 (as exceções passam a sair do contrato), `23` seção 4 (o que o registro de acesso leva, e o destino do que não pode ser gravado), `29` ponto B (até quando vale o onboarding, o convite e o contato de recuperação), `32` seções 2.1 (a marca `platform_only` dá lugar a `callers`) e 2.5 (a regra contra escalada cresce), `35` (chave própria no lugar de segredo partilhado entre serviços), `41` seção 7 (a checagem do app do Kanri vira regra comum)
+- **Ajustado por:** `43` seção 7 (um escopo `own` pode aceitar um serviço, só pela conexão que o cliente criou).
+- **Emenda (2026-12-24, ADR 43):** as seções 1, 3 e 4 já trazem a conexão. A `kumi-auth` aceita a declaração desde a entrega 3.1 do `43`. Faltam a conexão no Kagi (3.2), a tela no Mado (3.3) e o Mamori declarar `service:kura` (3.4). Até lá, nenhum escopo `own` nomeia um serviço.
 
 ## Contexto
 
@@ -40,7 +42,7 @@ Campos novos de cada escopo em `x-kumi-scopes`:
 | | `app` | Um app criado por um tenant |
 | | `operator` | Uma **pessoa** do tenant que opera a instalação: a Kumi no SaaS, o próprio cliente no BYOC. App nunca é operador |
 | | `service:<nome>` | Um serviço da Kumi com chave própria |
-| `tenant` (obrigatório) | `own` | Só o `tid` do token |
+| `tenant` (obrigatório) | `own` | Só o `tid` do token. Um serviço entra aqui só por uma conexão (seção 3) |
 | | `customers` | O registro de controle de outros tenants. **Só existe no SaaS** |
 | | `installation` | O que é da instalação inteira: planos, chaves de assinatura, registro |
 | `grants` | `credential` | A rota cria ou troca um meio de entrar, ou dá acesso a alguém |
@@ -79,13 +81,17 @@ Claim novo `kumi_caller`: `person`, `operator`, `app` ou `service:<nome>`, calcu
 
 **A prova é uma chave própria, não um segredo partilhado.** O serviço pede o token ao Kagi com `private_key_jwt` ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)), como o Mado já faz (ADR 29, C1): um anel da `kumi-keys` (`kanri-client`) e a parte pública num endereço JWKS do próprio serviço. O Kagi lê na configuração a lista de serviços (nome e endereço das chaves) e, a cada subida, **reconcilia** os apps deles. Nenhuma rota de `/v1/apps` cria ou muda esse tipo de app. Só ele recebe `kumi_caller: service:<nome>`.
 
-**"A pode chamar a rota R de B"** se declara uma vez, em B: `callers: ["service:a"]` no escopo de R. O Kagi tira daí os escopos do app de A. Um serviço citado num contrato e ausente da lista de nomes conhecidos quebra o CI do Kagi.
+**"A pode chamar a rota R de B"** se declara uma vez, em B: `callers: ["service:a"]` no escopo de R. O Kagi tira daí os escopos do app de A, menos os `own`, que só saem por uma conexão. Um serviço citado num contrato e ausente da lista de nomes conhecidos quebra o CI do Kagi.
 
 **A regra do Kanri vira a segunda linha do exemplo.** Uma pessoa ou outro app recebe 403 antes do handler, com a recusa na trilha da plataforma, como já é desde o ADR 41. No BYOC a rota nem existe.
 
 **Rotação:** o anel publica a chave nova ao lado da antiga, passa a assinar com ela e retira a antiga depois da validade da asserção mais o cache do JWKS. Não há troca combinada entre dois lados. Se uma chave vazar, retira-se a chave e revoga-se o `client_id` em `kagi.access.v1`. Tirar um serviço da lista desativa o app dele.
 
-**Apps administrativos de uso geral não fazem parte do padrão.** Todo app tem dono: ou uma pessoa do tenant o criou, com os escopos que escolheu, ou é de um serviço, com chave própria. Os dois primeiros operadores da instalação vêm da configuração (`KAGI_BOOTSTRAP_ADMIN_*` e `KAGI_BOOTSTRAP_SECOND_OPERATOR_*`).
+**Um serviço que age por um cliente precisa de uma conexão (ADR 43, seção 7).** Num escopo `own`, `service:<nome>` só recebe token para o tenant que criou a conexão, por ato de uma pessoa dele. O tenant vem do token, como para qualquer chamador: o serviço não o escolhe na requisição. O cliente vê a conexão e pode apagá-la. O primeiro caso é o Kura chamando o Mamori.
+
+A `kumi-auth` confere a declaração do escopo, mas não sabe o que é uma conexão. Quem garante que sem conexão não há token é o Kagi, na emissão.
+
+**Apps administrativos de uso geral não fazem parte do padrão.** Todo app tem dono: ou uma pessoa do tenant o criou, com os escopos que escolheu, ou é de um serviço, com chave própria. A conexão junta os dois: o cliente a cria, e a chave é do serviço. Os dois primeiros operadores da instalação vêm da configuração (`KAGI_BOOTSTRAP_ADMIN_*` e `KAGI_BOOTSTRAP_SECOND_OPERATOR_*`).
 
 O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fora: exigiria confiar no emissor de cada cluster e não funciona no ambiente local. Um jeito só.
 
@@ -96,7 +102,7 @@ O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fo
 | # | Regra | O que garante |
 |---|---|---|
 | 1 | Todo escopo tem `callers` e `tenant`, com palavras conhecidas | Nenhuma rota fica sem regra |
-| 2 | `own` só aceita `person` e `app`, e a rota não tem `tenant_id` em caminho, query ou corpo | O tenant vem sempre do token |
+| 2 | `own` só aceita `person`, `app` e `service:<nome>`. Com serviço, o escopo não pode ter `grants` nem `fresh_mfa`. A rota não tem `tenant_id` em caminho, query ou corpo | O tenant vem sempre do token, e um serviço nunca dá acesso a um cliente |
 | 3 | `customers` só aceita `operator` e `service:*` | Um cliente só age sobre si |
 | 4 | `customers` nunca tem `grants: credential`, e a resposta não tem campo de senha, segredo ou link | **A Kumi não recebe um meio de entrar no cliente** |
 | 5 | `installation` só aceita `operator` | O que é da instalação passa por uma pessoa |
@@ -113,7 +119,7 @@ O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fo
 
 O suporte que o ADR 32 quis continua com `kagi:users:status`, dentro da regra 9.
 
-Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviço da Kumi obtém, pela API, acesso a dado de cliente, nem direto nem criando uma credencial.** O dado só é lido com token do próprio tenant (RLS pelo `tid`), nenhuma rota emite token de outro tenant, e nenhuma rota de operador entrega credencial. Os limites estão nas seções 5 e 8.
+Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviço da Kumi obtém, pela API, acesso a dado de cliente, nem direto nem criando uma credencial.** O dado só é lido com token do próprio tenant (RLS pelo `tid`), nenhuma rota emite token de outro tenant, e nenhuma rota de operador entrega credencial. A ressalva é a conexão: um serviço age por um tenant só pela que o cliente criou, num escopo que não lê dado, visível e revogável (ADR 43). Os limites estão nas seções 5 e 8.
 
 ### 5. O primeiro admin, e o admin perdido
 
@@ -241,6 +247,7 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 
 **O que continua aberto:**
 
+- **A conexão** (seção 3): entregas 3.2 a 3.4 do ADR 43.
 - **Autenticação da mensageria e da telemetria** (seção 8 e decisão 5), antes do primeiro cliente em produção.
 - **Os dois operadores reais** da produção, na configuração da instalação.
 - **O status `access-review` como obrigatório** na `develop` do `kumi-api-docs`. O status já aparece no PR; torná-lo obrigatório é uma regra do repositório, pronta em `tools/scripts/protect-branches.sh` com `ACCESS_REVIEW=1`. Ela também encerra o push direto nessa branch.

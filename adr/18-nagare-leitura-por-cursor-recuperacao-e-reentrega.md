@@ -1,10 +1,11 @@
 # 18: Nagare: leitura por cursor, recuperação, reentrega e desligamento automático
 
-- **Status:** Proposto em 2026-12-17
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17). Implementado. Pendente, de "Fora deste ADR": `POST /subscriptions/{id}/test`, o catálogo gerado do AsyncAPI e o email no desligamento
 - **Card:** KUM-122
 - **Data:** 2026-12-17
 - **Base:** `08` seção 7 (entrega ao cliente), `10` e `12` (API do Nagare em huma, snapshot e drift), `13` (registro de tenants), `15` (`kumi-events`)
 - **Revê:** o `08` em quatro pontos, listados em "Diferenças em relação ao 08"
+- **Ajustado por:** `21` (RLS no lugar do schema por tenant da seção 5).
 
 ## Contexto
 

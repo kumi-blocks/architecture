@@ -356,7 +356,7 @@ profiles:
 
 | Configuração | Hoje no Kagi | Decisão | Quem muda | Step-up |
 |---|---|---|---|---|
-| **MFA das pessoas** | o login do console sempre exige TOTP; sem MFA cadastrada, vai para o cadastro; `MFARequired` no Casdoor | **sempre exigida no console**, sem chave para desligar (ADR 16, console de dinheiro). A política do tenant escolhe os métodos aceitos: TOTP hoje; passkey quando existir. Email por código não entra como segundo fator (é o mesmo canal da recuperação). A política também diz se "lembrar MFA" vale e por quanto tempo, até o limite da instalação | `kagi:policies:write` | sim |
+| **MFA das pessoas** | o login do console sempre exige TOTP; sem MFA cadastrada, vai para o cadastro; `MFARequired` no Casdoor | **sempre exigida no console**, sem chave para desligar (ADR 16, console de dinheiro). *(Mudou em 2026-12-18: o tenant pode desligar; ver o fim deste ADR.)* A política do tenant escolhe os métodos aceitos: TOTP hoje; passkey quando existir. Email por código não entra como segundo fator (é o mesmo canal da recuperação). A política também diz se "lembrar MFA" vale e por quanto tempo, até o limite da instalação | `kagi:policies:write` | sim |
 | **SSO** | `kagi:idps:*` com CRUD de provedor; o login do console por SSO é a fase C da ADR 30 | um provedor por tenant no console. A política de SSO é nova: `optional` ou `required`. Em `required`, a senha fica só para as pessoas marcadas como acesso de emergência, e o Kagi recusa salvar sem pelo menos uma pessoa com `tenant-admin` nessa marca. A MFA do IdP conta como `mfa` só se o IdP mandar `amr` (ADR 30, fase C) | `kagi:idps:write` | sim |
 | **Passkeys** | não existe na API do Kagi; o suporte a WebAuthn no fork está por verificar | card próprio, depois do SSO. Passkey como primeiro fator e também como método de MFA. A regra de exclusão SSO/passkey da Lerian não é necessária, porque cada uma entra pela política | `kagi:policies:write`; cada pessoa cadastra a própria em Minha conta | sim |
 | **Lista de IPs** | não existe | lista por tenant, com as chaves `console` (pessoas) e `api` (apps), entradas CIDR com tamanho mínimo de prefixo e rótulo. **Onde vale:** no Kagi no login, no refresh e no `client_credentials`; no BFF do Mado a cada chamada da sessão. Os produtos não mudam: o token de 5 min com DPoP limita o uso fora da rede. As proteções da Lerian no console (confirmar a primeira entrada, "adicionar meu IP", confirmação separada para a chave `api`) entram, e não há isenção para admin | `kagi:allowlist:write` | sim |
@@ -479,7 +479,7 @@ Total sem os cards: cerca de 6 a 8 semanas, com a fase 3 já contada na ADR 26.
 ## Respostas (2026-12-18)
 
 - **Exceção do Kiroku:** sai. `kiroku:exports:write` e `kiroku:settings:write` entram no `tenant-admin`, com step-up, e a regra contra escalada vale para todo escopo.
-- **MFA no console:** sempre obrigatória. A política do tenant só endurece, nunca afrouxa.
+- **MFA no console:** sempre obrigatória. A política do tenant só endurece, nunca afrouxa. *(Mudou no mesmo dia: ver "o segundo fator passa a ser escolha do tenant", abaixo.)*
 - **Profiles prontos:** entram `viewer` e `platform-viewer`. O `auditor` fica como está, sem exportação. Não há modelos de profile na tela; o admin monta os profiles específicos no editor.
 - **Estorno:** separado, em `kura:transactions:reverse`.
 - **Lista de IPs:** aplicada no Kagi (login, refresh, `client_credentials`) e no BFF. Aplicar em cada produto vira card.

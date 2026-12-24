@@ -51,6 +51,8 @@ A documentação passa a ter também páginas escritas à mão (visão geral, ar
 
 ### 4. Autenticação
 
+> **Atualização (2026-12-24):** não há um App só de docs. Um único GitHub App da org serve o CI (nota no ADR 10), e cada job pede um token restrito aos repositórios em que escreve. São seis os serviços que publicam, com o Mamori.
+
 Um GitHub App de docs, instalado só no `kumi-api-docs`, com `contents` e `pull-requests` de escrita. O token é pedido só no job de publicação, só para o repo de docs, e vive só em variável de ambiente. O job de conferência não usa segredo: o repo de docs é público, e o contrato publicado é lido com o token do próprio job.
 
 Substitui a D1 do ADR 10 (reusar o App de release): o motivo dela era publicar dentro da release. Agora cada push na `develop` de cinco repositórios publicaria com um App que cria tags e releases.
@@ -79,4 +81,5 @@ Substitui a D1 do ADR 10 (reusar o App de release): o motivo dela era publicar d
 - O site mostra o contrato da `develop`, que é o que os ambientes rodam.
 - O primeiro conteúdo do `kumi-api-docs` saiu do mesmo `publish.sh`, a partir do contrato commitado de cada serviço, que o teste de drift garante igual ao que o código serve. O primeiro merge de cada serviço com o pipe não muda nada se o contrato for o mesmo.
 - Dois PRs de docs de serviços diferentes que mudam o mesmo código compartilhado (um `KUMI-*`) ou a navegação conflitam no `erros.mdx` ou no `docs.json`, que os dois regeneram. Depois que o primeiro entra, uma execução manual do `openapi` do segundo serviço refaz o branch sobre a `develop` e resolve; a próxima mudança de contrato dele também.
-- O Actions está desligado nos repositórios da org. Até ser ligado, nada publica sozinho, e o CI do repo de docs não roda.
+- O Actions está ligado, e o fluxo já rodou: os PRs `openapi/*` do `kumi-api-docs` são abertos pelo `kumi-blocks[bot]` e entram desde 2026-12-22.
+- O `kumi-api-docs` ainda não tem a `main`, só a `develop`. Pela regra acima, o site de produção não tem de onde sair até ela ser criada.

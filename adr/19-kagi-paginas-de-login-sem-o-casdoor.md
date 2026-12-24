@@ -1,6 +1,6 @@
 # 19. Kagi: páginas de login da Kumi, sem nada do Casdoor
 
-- **Status:** Proposto em 2026-12-17 (KUM-125), para revisão do orquestrador
+- **Status:** Substituída pela ADR 30, cuja fase B removeu as páginas do Kagi. Continuam valendo a seção 2 (`built-in` fechado) e a seção 8 (Swagger da `/v1` na própria instância)
 - **Data:** 2026-12-17
 - **Depende de:** `06` (o Kagi é o fork, uma API só), `14` (marca, recuperação e política de senha pela `/v1`; build enxuto do frontend), `16` (MFA e emissão)
 - **Código:** `kumi-blocks/kagi`, branch `kum-125-kagi-login`

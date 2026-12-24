@@ -5,6 +5,7 @@
 - **Relacionados:** ADR-0003 (códigos de erro), ADR-0010 (Hashira), ADR-0014 (Torii e rate limit no Valkey), ADR-0021, ADR-0024, ADR-0027 (Kiban, Kanri, licença BYOC, KUM-103).
 - **Ajustado por:** `39` (claims da licença, vínculo com o `tenants.json`) e `41` (Nagare e Kiroku deixam de ser produtos).
 - **Emenda (2026-12-22, ADR 42):** a taxa que vale é a do contrato do tenant, que chega ao serviço no registro do tenant. `RATELIMIT_DEFAULT_*` só vale para o tenant cujo contrato não define `rate`. Com o contrato como limite, o SaaS precisa do Valkey (`RATELIMIT_BACKEND=valkey`): em memória cada réplica tem o seu balde, e o tenant recebe a taxa contratada vezes o número de réplicas. A memória fica para uma réplica só, para o dev e para o BYOC que só quer uma proteção grosseira.
+- **Situação (2026-12-24):** só a taxa e a licença estão em vigor. **`resource_limits` ainda não limita nada:** o Kanri aceita e publica, o registro entrega e o Mado mostra, mas nenhum produto confere o número ao criar. O Kanri também aceita qualquer nome de limite, então um nome errado passa sem aviso. **`usage_blocked` nunca fica `true`:** os produtos o respeitam, mas a medição de uso (seção 5) não existe. Não prometa nenhum dos dois num contrato até um produto declarar os seus limites e a medição existir.
 
 ## Contexto
 
@@ -102,7 +103,7 @@ Um caminho só: **o registro do tenant em memória do produto** (`02`), alimenta
 | Tenant ativo, módulo contratado | Hashira | Registro do tenant | Produto: 401 `KUMI-0013` / 403 `KUMI-0003` (`02`) |
 | Taxa por segundo | Kanri → Hashira | Registro do tenant (`rate`) | Produto: `IRateLimiter`, 429 `KUMI-0012` |
 | Uso bloqueado (medidor `hard` estourado) | Kanri decide, Hashira publica | Registro do tenant (`usage_blocked`) | Produto: 403 **`KUMI-0016` `usage_limit_reached`** (novo, sem `Retry-After`) |
-| Limite de recurso contável | Kanri → Hashira | Registro do tenant (`resource_limits`) | Produto: na transação de criação, no próprio banco, 403 `KUMI-0016` |
+| Limite de recurso contável | Kanri → Hashira | Registro do tenant (`resource_limits`) | Produto: na transação de criação, no próprio banco, 403 `KUMI-0016`. **Ainda não implementado** |
 | A instalação pode rodar o produto | Kanri | Arquivo de licença (seção 6) | Produto: na partida e a cada hora |
 
 **O que fica fora do token:** taxa, cota e limites. A razão está no `03` D9: um número no token ficaria velho por 5 min e seria uma segunda fonte da verdade. O emissor (Kagi) não conhece planos (`02`).

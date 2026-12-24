@@ -1,9 +1,10 @@
 # 14. Kagi: a `/v1` que faltava e um binário sem o que não usamos
 
-- **Status:** Proposto em 2026-12-17 (KUM-120), para revisão do orquestrador
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-120). Implementado, menos o que está em "Pendências"
 - **Data:** 2026-12-17
 - **Depende de:** `03` (segurança do token), `05`, `06` (o Kagi é o fork), `09` (Kanri chama a `/v1` do Kagi), `10` (documentação de API: huma, code-first)
 - **Código:** `kumi-blocks/kagi`, branch `kum-120-kagi-v1`
+- **Ajustado por:** `30` (as páginas de login e o frontend saíram do Kagi; o login é uma tela do Mado), `31` (o código do Casdoor é nosso e se muda no lugar, então as regras de backport abaixo não valem mais) e `33` (o logo é um arquivo enviado, não uma URL).
 - **Emenda (2026-12-22, ADR 42):** `kagi:branding:read` saiu do catálogo, porque nenhuma rota o pedia. Ler a marca pede só um token do tenant.
 
 ## Contexto
@@ -222,7 +223,7 @@ Não muda. O `PUT /v1/tenants/{tenant_id}` do `09` não existe no Kagi ainda e n
 
 1. Revogar uma versão de chave comprometida (desenho com o `03`).
 2. Rotação manual do anel do id token (continua a pendência 2 do `06`).
-3. Fechar a enumeração do `get-email-and-phone` (patch no controller do upstream).
+3. ~~Fechar a enumeração do `get-email-and-phone`.~~ A rota não é mais servida.
 4. MFA por e-mail ou SMS, se o produto quiser oferecer além do TOTP.
-5. Tirar SAML, CAS, SCIM e pagamentos do binário pela mesma tag.
-6. Teste de ponta a ponta das telas (login, recuperação no navegador), que depende do BFF do console (pendência 10 do `06`).
+5. ~~Tirar SAML, CAS, SCIM e pagamentos do binário.~~ O código foi removido, junto com LDAP e RADIUS.
+6. ~~Teste de ponta a ponta das telas.~~ As telas são do Mado, e o e2e dele cobre o login.
