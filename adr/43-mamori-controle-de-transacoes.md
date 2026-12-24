@@ -1,7 +1,7 @@
 # 43: Mamori, controle de transações: regras, limites e revisão
 
 - **Status:** Aceito em 2026-12-23. Fases 1, 2 e 5 (simulação) implementadas
-- **Data:** 2026-12-22. Revisado em 2026-12-24, antes da fase 3 (seções 5 e 7, e a ordem da fase 3)
+- **Data:** 2026-12-22. Revisado em 2026-12-24, antes da fase 3 (seções 5 e 7, e a ordem da fase 3), e de novo na entrega 3.4 (seções 3 e 7, e o que passa para a 3.5 e a 3.6)
 - **Base:** ADR 02, 03, 04, 07, 08, 13, 15, 16, 21, 23, 25, 32, 40, 41 e 42
 - **Ajusta:** `13` e `41` (o catálogo de produtos vendidos ganha `mamori`), `42` seções 3 e 4 (a conexão que o cliente cria para um serviço, seção 7)
 - **Substitui:** a decisão antiga de usar o Valkey para os contadores do Mamori, citada no ADR 04
@@ -83,7 +83,8 @@ deny   → fim
 | Vencida ou liberada | Avalia de novo e reserva, com `attempt` maior. Um `allow` antigo sem reserva não vale |
 | Confirmada | `settled`: a transação já aconteceu |
 
-- **A mesma chave com outro pedido** é recusada para um app. Para o Kura, substitui a tentativa anterior de forma atômica, porque a tarifa pode mudar entre duas tentativas.
+- **A mesma chave com outro pedido** é recusada para um app. Para o Kura, substitui a tentativa anterior de forma atômica, porque a tarifa pode mudar entre duas tentativas. Só uma tentativa **reservada** cede o lugar. Uma negada, em revisão ou confirmada fica como está e responde com `other_request`, que diz ao Kura que a decisão é do pedido original: a negada não reabre, e ninguém revisa um pedido que muda.
+- **A tentativa que cedeu e mesmo assim lançou** (o Kura lançou a tentativa 1 enquanto a 2 a substituía): confirmar a 1 é recusado, e ela entra por `unguarded`, com a chave do lançamento e o motivo `superseded`. O Kura libera a tentativa 2 assim que descobre a corrida, e o vencimento é só a rede de segurança.
 - Confirmar ou liberar duas vezes dá o mesmo resultado. As duas dizem qual `attempt`.
 - **A reserva vence** se ninguém confirmar. O prazo padrão é 15 min, e o chamador pode pedir mais, porque um hold pode durar dias.
 - **Confirmar depois do vencimento é aceito**, conta no limite e fica marcado `late`. O dinheiro já se moveu: recusar deixaria o contador mentindo. O total pode passar do teto, e uma métrica mostra quanto.
@@ -102,7 +103,7 @@ deny   → fim
 - Por **valor** ou por **quantidade**; por transação, dia, semana ou mês; no fuso IANA escolhido no limite; com janela de horário opcional.
 - O limite vale para cada conta, para um grupo informado no pedido ou para o `context` inteiro.
 - Cada limite diz o que acontece no estouro: `deny` ou `review`. Se for `review`, a reserva ultrapassa o teto só se alguém aprovar.
-- A hora é a do servidor, nunca a do pedido.
+- A hora é a do servidor, nunca a do pedido. A exceção é o `unguarded`, que traz `occurred_at`: a transação conta no período em que aconteceu, até 31 dias atrás, com um minuto de tolerância para o futuro. O registro guarda também a hora do servidor.
 
 **Onde ficam os contadores:**
 
@@ -300,9 +301,9 @@ A lista protege um segredo que pode vazar do cliente. A conexão não tem segred
 - O Mado mostra antes quais ledgers estão em `observe` ou `enforce` e leva a desligar o controle primeiro. É aviso, não trava: a API do Kagi aceita apagar.
 - A pessoa volta a lançar recriando a conexão, suspendendo o controle ou passando a `off`. As duas últimas moram no Kura e não dependem da conexão.
 - **Ligar `observe` ou `enforce` exige a conexão pronta:** o Kura pede um token antes de aceitar a mudança.
-- **Os acertos pendentes esperam até 31 dias**, com alerta. A conexão recriada tem o mesmo `client_id`, então as decisões continuam sendo dela, e a confirmação entra como `late`. Depois disso, saem da fila com registro na trilha: o maior período de um limite é o mês, que já acabou, e a confirmação não mudaria mais nenhuma decisão. O Mamori aceita a confirmação de um período cujo contador ele já apagou (40 dias depois do início).
+- **Os acertos pendentes esperam até 31 dias**, com alerta. A conexão recriada tem o mesmo `client_id`, então as decisões continuam sendo dela, e a confirmação entra como `late`. Depois disso, saem da fila com registro na trilha: o maior período de um limite é o mês, que já acabou, e a confirmação não mudaria mais nenhuma decisão. O Mamori aceita a confirmação de um período cujo contador ele já apagou (71 dias depois do início: 40 do maior período e 31 do acerto atrasado).
 
-No Mamori, `service:kura` só toca contextos `kura:<ledger>`, e nenhum app escreve neles. Um contexto sem política ligada é recusado.
+No Mamori, `service:kura` só toca contextos `kura:<ledger>`, com o id do ledger, e nenhum app escreve neles. A pessoa liga a política pelo mesmo caminho de qualquer contexto. Um contexto sem política ligada é recusado.
 
 **O que muda no ADR 42:**
 
@@ -368,12 +369,11 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 |---|---|---|---|
 | 3.1 (feita) | libs | `serviceclient` (seção 7), `own` com `service:<nome>` e o balde por serviço | Os testes do Kanri passam sem mudança nele. Um Kagi lento não atrasa quem tem token válido |
 | 3.2 (feita) | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
-| 3.3 | mado | Criar e apagar a conexão, com o aviso | Quem apaga vê os ledgers afetados |
-| 3.4 | mamori | Aceitar o Kura, com o motivo de cada operação em `x-kumi-service` (ADR 42, seção 3) | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app. O Kura só lê o resultado da decisão que ele criou |
-| 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
-| 3.6 | kura | `enforce`: transação, depois agendada, depois hold com destino. Suspensão e disjuntor | O prazo de 250 ms foi medido em ambiente dedicado, e as verificações da seção 5 passam |
+| 3.3 (feita) | mado | Criar e apagar a conexão, com o aviso | Quem apaga lê o que para. A lista dos ledgers afetados depende do `control` e entra com a 3.5 |
+| 3.4 (feita) | mamori | Aceitar o Kura, com o motivo de cada operação em `x-kumi-service` (ADR 42, seção 3) | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app. O Kura só lê o resultado da decisão que ele criou |
+| 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos. No Mado, a lista dos ledgers ligados no aviso de quem apaga a conexão, e o aviso de uma política ligada a um ledger que nunca enviou decisão | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
+| 3.6 | kura | `enforce`: transação, depois agendada, depois hold com destino. Suspensão e disjuntor. Liberar a tentativa que tomou o lugar de uma já lançada (seção 3) | O prazo de 250 ms foi medido em ambiente dedicado, e as verificações da seção 5 passam |
 
-- **3.4 é trabalho do Mamori, que ainda falta por inteiro.** Hoje ele recusa todo contexto `kura:`, só aceita apps em `mamori:decisions:write`, não tem `POST /decisions/unguarded` e recusa a mesma chave com outro pedido, que para o Kura precisa substituir a tentativa anterior.
 - **`observe` sai antes de `enforce`** porque prova a conexão, o token e a fila com tráfego real, sem poder parar o ledger.
 - **`enforce` só abre para o cliente com transação, agendada e hold prontos.** Antes disso, a API o recusa: um ledger "controlado" com um caminho aberto engana quem o ligou.
 

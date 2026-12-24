@@ -5,7 +5,7 @@
 - **Base:** ADR 02 (dono de cada validação), 03 (D8), 08 seção 8, 09, 16 (DPoP e MFA), 26, 29, 32 (escopos declarados no contrato), 35, 40 (marcas impostas pela API) e 41
 - **Ajusta:** `03` D8 (as exceções passam a sair do contrato), `23` seção 4 (o que o registro de acesso leva, e o destino do que não pode ser gravado), `29` ponto B (até quando vale o onboarding, o convite e o contato de recuperação), `32` seções 2.1 (a marca `platform_only` dá lugar a `callers`) e 2.5 (a regra contra escalada cresce), `35` (chave própria no lugar de segredo partilhado entre serviços), `41` seção 7 (a checagem do app do Kanri vira regra comum)
 - **Ajustado por:** `43` seção 7 (um escopo `own` pode aceitar um serviço, só pela conexão que o cliente criou).
-- **Emenda (2026-12-24, ADR 43):** as seções 1, 3 e 4 já trazem a conexão. A `kumi-auth` aceita a declaração desde a entrega 3.1 do `43`, e a conexão existe no Kagi desde a 3.2. Faltam a tela no Mado (3.3) e o Mamori declarar `service:kura` (3.4). Até lá, nenhum escopo `own` nomeia um serviço.
+- **Emenda (2026-12-24, ADR 43):** as seções 1, 3 e 4 já trazem a conexão. A `kumi-auth` aceita a declaração desde a entrega 3.1 do `43`, e a conexão existe no Kagi desde a 3.2. A tela no Mado (3.3) e a declaração de `service:kura` no Mamori (3.4) estão prontas: `mamori:decisions:write` é o único escopo `own` que nomeia um serviço.
 
 ## Contexto
 
@@ -257,8 +257,6 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 
 **O que continua aberto:**
 
-- **A conexão** (seção 3): entregas 3.3 e 3.4 do ADR 43.
-- **Os motivos e os testes do Mamori** (seção 3): um `x-kumi-service` em cada operação de `mamori:decisions:write`, com um teste que prove cada um. Entram com a declaração de `service:kura` (3.4).
 - **Autenticação da mensageria e da telemetria** (seção 8 e decisão 5), antes do primeiro cliente em produção.
 - **Os dois operadores reais** da produção, na configuração da instalação.
 - **O status `access-review` como obrigatório** na `develop` do `kumi-api-docs`. O status já aparece no PR; torná-lo obrigatório é uma regra do repositório, pronta em `tools/scripts/protect-branches.sh` com `ACCESS_REVIEW=1`. Ela também encerra o push direto nessa branch.
