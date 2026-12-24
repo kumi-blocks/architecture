@@ -182,7 +182,8 @@ Sem o `observe`, uma queda pararia até quem só está experimentando uma polít
 | C. Ler `transactions` por cursor | A hora da linha é anterior ao commit, então o cursor pode pular uma | Rejeitada |
 
 - **Nenhuma conexão com o banco fica aberta durante a chamada.** O worker reserva um lote, chama e apaga.
-- **A fila tem limite:** 5 milhões de registros por tenant, configurável, uns 3,3 GB (653 bytes por linha, medido num Postgres 18 local). Acima dele, ou com 31 dias, saem os mais antigos, com registro na trilha e alerta. O lançamento nunca falha por causa da fila. O limite não vale para confirmar e liberar decisões do `enforce`.
+- **A fila tem limite:** 5 milhões de registros por tenant, configurável, uns 3,3 GB (653 bytes por linha, medido num Postgres 18 local). Acima dele, ou com 31 dias, saem os mais antigos, com registro na trilha e alerta. O lançamento nunca falha por causa da fila. **Descartar vale só em `observe`:** em `enforce`, um lançamento que não chega ao Mamori faz o limite contar a menos. A 3.6 decide a fila cheia de novo, com alternativas.
+- **Há um teto por instalação,** configurável, com 20 GB por padrão. O Mamori fora do ar para todos ao mesmo tempo é o caso provável, e o limite por tenant não protege o disco. Cada réplica da API lê o tamanho da tabela a cada 15 s e, acima do teto, para de enfileirar, mesmo com o worker parado. O lançamento segue, com `control` = `none`, e a trilha de cada ledger registra o intervalo e a quantidade.
 - **Na remoção do tenant (ADR 44),** a fila é da classe `erase`. O worker segue até ela vencer ou esvaziar, e uma linha que sobre em `drain` é bloqueio com motivo.
 
 #### Quando o Mamori não responde, em `enforce`
@@ -197,7 +198,7 @@ Sem o `observe`, uma queda pararia até quem só está experimentando uma polít
 - **Suspensão:** até 4 h, com motivo. Termina sozinha. Mora no Kura, então funciona com o Mamori fora.
 - **Prazo:** 250 ms por chamada, 2 s no agendador. O Mamori desiste da própria transação antes disso, com 200 ms. **Ainda não estão provados.** No [teste de carga de 2026-12-23](https://github.com/kumi-blocks/mamori/actions/runs/51347628158), com 1 ms de rede, limite por conta e 80% do teto, o p99 de decidir teve mediana de 93 ms, e a pior das 5 rodadas deu 467 ms. A máquina era compartilhada. O `enforce` só abre depois de medir em ambiente dedicado (entrega 3.6).
 - **O prazo do pedido** é um só e conta da entrada: 1,25 s, sendo 250 ms do Mamori e 1 s para lançar. O 1 s ainda está em medição no Kura. Se não resta tempo para a chamada e o lançamento, 503 sem perguntar.
-- **O prazo não cancela um `COMMIT` já enviado.** Vencido antes, desfaz, e o 503 quer dizer que nada foi gravado. Depois de enviado, o `COMMIT` tem limite próprio. Se ele vence ou a conexão cai, o resultado é incerto: 503 com código próprio, que manda repetir com a mesma chave, e o Kura não libera a reserva.
+- **O prazo não cancela um `COMMIT` já enviado.** Vencido antes, desfaz, e o 503 quer dizer que nada foi gravado. Depois de enviado, o `COMMIT` tem limite próprio. São 5 s, e nem a desconexão do cliente o cancela. Se ele vence ou a conexão cai, o resultado é incerto: o mesmo 503, que manda repetir com a mesma chave sem dizer se gravou. Dentro do Kura é um erro à parte, e nele a reserva não é liberada.
 - **Disjuntor** por instância do Kura, só para falha de transporte e 5xx, e um teto de chamadas simultâneas por tenant, para um não derrubar os outros.
 - **Acerto parado:** alerta com 1 min. Com 10 min, antes de a reserva vencer, o Kura trata o controle daquele tenant como indisponível. Um acerto que o Mamori recusa de vez sai da fila com alerta e não trava o tenant. Falta de token não é recusa: o acerto espera (seção 7).
 
@@ -347,7 +348,8 @@ No Mamori, `service:kura` só toca contextos `kura:<ledger>`, com o id do ledger
 `POST /mamori/v1/simulations` roda um rascunho sobre as decisões registradas de um período e responde quantas mudariam, o valor somado e as maiores. Roda no worker, em ordem de tempo, para os limites acumularem como na vida real.
 
 - **A fonte é o registro do próprio Mamori**, não os eventos do Kura: os tópicos guardam 7 dias. Um cliente novo começa observando (`observe` no Kura, `advisory` nos outros) e em algumas semanas tem histórico para simular. Importar o passado do Kura fica para depois.
-- O pedido completo fica **90 dias** por padrão, configurável. Depois sobra o resumo da decisão. A documentação pede que nome e documento não venham nos metadados.
+- O pedido fica **90 dias** por padrão, configurável, com os metadados da tabela abaixo. Depois sobra o resumo da decisão. A documentação pede que nome e documento não venham nos metadados.
+- **Sem dado não vira resposta.** Uma transação que tinha uma chave que o rascunho lê, e que não foi guardada, fica fora de todos os números e é contada à parte. Isso vale para as anteriores ao rascunho. Ela só usa o limite se seguiu na época.
 - **O rascunho é copiado ao pedir**, na `revision` que a pessoa leu. Editá-lo depois não muda uma simulação em andamento.
 - **Modo:** em `enforce`, o que a política nega não conta nos limites. Em `advisory`, tudo conta, mesmo acima do teto. Quem pede escolhe, e o padrão é `enforce`.
 - **O que aconteceu com cada transação vale:** uma liberada ou vencida devolve o limite na hora em que devolveu, e uma confirmada conta o valor real. Se ela nunca recebeu um `allow`, a simulação supõe que aconteceria inteira.
@@ -355,6 +357,20 @@ No Mamori, `service:kura` só toca contextos `kura:<ledger>`, com o id do ledger
 - **Quem pode:** pedir exige `mamori:policies:write`. Ler o resultado exige `mamori:decisions:read`, porque ele mostra transações.
 - **Uma simulação aberta por tenant**, com um teto de contadores em memória. Uma que passa do teto falha e diz por quê.
 - **O que a simulação não diz:** o que as pessoas teriam feito diante da recusa. A tela avisa.
+
+**Quais metadados ficam**
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| A. Todos, com aviso | Guarda por 90 dias dado pessoal que nenhuma regra lê | Rejeitada |
+| B. Só as chaves da versão vigente | A simulação de uma chave nova lê "ausente" onde o valor existia, e erra sem ninguém notar | Rejeitada |
+| **C. As chaves da versão vigente e do rascunho, e o nome das outras** | Uma regra sobre chave nunca usada começa sem histórico, e quem revisa vê só o que as regras leem | **Escolhida** |
+| D. A pessoa declara as chaves | Depende de ela lembrar | Rejeitada |
+
+- A avaliação lê todas as chaves. O corte é só no que se grava, e vale para todo chamador.
+- **O nome também vem do cliente:** ficam até 20 por transação, na mesma linha do pedido, e saem com ele nos 90 dias ou na remoção do tenant (ADR 44).
+- Uma regra que percorre o mapa inteiro (`metadata.exists(...)`) guarda todas as chaves. A página da política mostra o que fica.
+- **O hash do pedido cobre também o que foi descartado**, para reconhecer a repetição, e fica com a decisão. É um SHA-256 simples: quem lê o banco e conhece o resto do pedido acha um valor previsível por tentativa. Calculamos 11 milhões de hashes por segundo em 4 CPUs, então todos os CPFs válidos levam cerca de um minuto e meio. **A corrigir**, numa mudança própria.
 
 ### 9. Eventos e trilha
 
