@@ -7,6 +7,7 @@
 - **Data:** 2026-12-17
 - **Base:** `08` (eventos e streaming), `07` (RLS por tenant), `10` (OpenAPI gerado do código com huma)
 - **Emenda (2026-12-22):** uma queda do broker ou do banco não gasta mais tentativa: a mensagem espera. Onde as seções 2 e 5 contam toda falha, vale a [mudança de 2026-12-22](#mudança-de-2026-12-22-a-queda-do-broker-ou-do-banco-espera), no fim.
+- **Emenda (2026-12-24):** a limpeza do outbox, a retenção da inbox e a trava do relay mudaram. Onde as seções 3 e 5 dizem 30 dias, limpeza na transação do lote ou schema sem mudança, vale a [mudança de 2026-12-24](#mudança-de-2026-12-24-limpeza-com-índice-e-uma-trava-por-tenant), no fim.
 - **Revê:** `08` em três pontos de implementação, listados em "Diferenças em relação ao 08"
 
 ## Contexto
@@ -188,3 +189,11 @@ As tentativas existem para tirar do caminho a mensagem ruim. Contar nelas a qued
 - **Shutdown e probes:** a espera termina com o processo e o offset não avança. O `/readyz` já falha pela checagem do Postgres; o `/healthz` não olha o banco, então o pod não reinicia.
 - **Métricas novas:** `kumi.outbox.waiting` e `kumi.events.waiting` dizem que há espera; `kumi.outbox.failures` e `kumi.events.failures` contam as tentativas gastas. O `relay.New` registra os gauges do outbox; o `RegisterMetrics` saiu.
 - **Quem usa:** o relay, todo produto que publica, ao subir para a versão da lib com esta mudança; o `PatientDeduper`, o projetor do Kura, a ingestão do Nagare e os dois consumidores do Kiroku.
+
+## Mudança de 2026-12-24: limpeza com índice e uma trava por tenant
+
+- **Limpeza do outbox:** lia a tabela inteira dentro da transação que publica. Com 1 milhão de linhas e 10 tenants, sem nada para apagar, levava cerca de 300 ms. Agora usa um índice parcial, `outbox_published_idx (tenant_id, published_at) WHERE published_at IS NOT NULL`, e roda em transação própria depois do lote. Uma limpeza que falha vai para o log e não desfaz a marca do que saiu. O `tenant_id` vem primeiro porque a RLS filtra por ele: só com `published_at`, cada tenant lê as linhas vencidas dos outros. Kanri e Kagi não têm RLS no outbox e indexam só `published_at`.
+- **Limpeza da inbox:** `inbox.MinRetention` passou de 30 para 60 dias. Um evento pode voltar depois de 7 dias no tópico, 30 na DLQ e até 14 no `g.retry`, e o Kafka apaga por segmento, ou seja, mais tarde que isso. O índice é `(tenant_id, processed_at)`. Um BRIN foi descartado: depois da primeira limpeza o Postgres reusa as páginas, e a data deixa de seguir a ordem física.
+- **Trava do relay:** era por schema. Desde o `21` todos os tenants dividem o schema, então só um publicava por vez e os outros perdiam a volta. Com 50 tenants e um deles a 2 s por lote, saíram 17 de 588 mensagens dos outros em 12 s. A trava agora é por schema e tenant, o que basta para a ordem por chave, já que a chave começa pelo tenant.
+- **Limite por processo:** cada lote segura uma conexão enquanto o broker responde. Sem limite, um broker lento deixaria os relays tomarem o pool, que em alguns serviços também atende outros workers. O processo publica no máximo 5 lotes ao mesmo tempo, metade do pool padrão. O custo: com mais de 4 tenants lentos ao mesmo tempo, os outros voltam a esperar.
+- **Na troca de versão**, uma réplica antiga e uma nova usam travas diferentes e podem publicar o mesmo tenant juntas, fora de ordem. Não há ambiente publicado hoje. Se houver um rodando a versão antiga, pare o relay antigo antes de subir o novo.
