@@ -1,7 +1,7 @@
 # 43: Mamori, controle de transações: regras, limites e revisão
 
 - **Status:** Aceito em 2026-12-23. Fases 1, 2 e 5 (simulação) implementadas
-- **Data:** 2026-12-22
+- **Data:** 2026-12-22. Revisado em 2026-12-24, antes da fase 3 (seções 5 e 7, e a ordem da fase 3)
 - **Base:** ADR 02, 03, 04, 07, 08, 13, 15, 16, 21, 23, 25, 32, 40, 41 e 42
 - **Ajusta:** `13` e `41` (o catálogo de produtos vendidos ganha `mamori`), `42` seções 3 e 4 (a conexão que o cliente cria para um serviço, seção 7)
 - **Substitui:** a decisão antiga de usar o Valkey para os contadores do Mamori, citada no ADR 04
@@ -134,6 +134,17 @@ O Kura lança dentro de uma transação de banco com os saldos travados. A chama
 - **Se o passo 3 não bate**, responde 503, que não fica guardado, e a repetição pede outra decisão. Um 4xx ficaria guardado por 7 dias e falharia a agendada de vez.
 - **`deny`** é 422 com código próprio e o id da decisão. Fica guardado, e a mesma chave repete a recusa mesmo que a política mude. A resposta não diz qual regra casou, para não ensinar a contorná-la.
 - **`release` só é gravado junto de uma recusa guardada ou de um hold cancelado.** Um timeout ou um 409 por chave em uso não libera nada: a reserva pode ser do pedido vencedor. Sem repetição, ela vence.
+- **`settled` nunca vira lançamento.** O Kura relê a chave. Se um pedido simultâneo acabou de lançar, devolve a resposta dele. Se não há resposta guardada, a chave é antiga: abaixo.
+
+**A chave que o Kura já esqueceu.** O Kura guarda a resposta por 7 dias, e o Mamori guarda a decisão sem prazo. Uma chave repetida depois disso volta como `settled`, e um 503 se repetiria para sempre.
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| **A. Recusar com 422 e código próprio, que pede outra chave** | Num ledger controlado, uma chave lançada não serve de novo, nem depois de 7 dias | **Escolhida** |
+| B. Pôr a data na referência | Uma repetição na virada do prazo vira outra decisão e outro lançamento | Rejeitada |
+| C. O Mamori esquecer a decisão junto com o Kura | Perde a decisão que a trilha e a simulação usam, e amarra a retenção dos dois | Rejeitada |
+
+A recusa também evita um lançamento repetido por engano. O `unguarded` usa como referência o id da transação, não a chave, então nunca cai neste caso.
 
 **O que passa pelo controle:**
 
@@ -167,9 +178,19 @@ Sem o `observe`, uma queda pararia até quem só está experimentando uma polít
 
 - **Nada além de um `allow` conhecido e conferido vira lançamento.** Timeout, 5xx, 401, 403, 429 e resposta desconhecida viram 503.
 - **Suspensão:** até 4 h, com motivo. Termina sozinha. Mora no Kura, então funciona com o Mamori fora.
-- **Prazo:** 250 ms por chamada, 2 s no agendador. O Mamori desiste da própria transação antes disso. São palpites, a medir na fase 1.
+- **Prazo:** 250 ms por chamada, 2 s no agendador. O Mamori desiste da própria transação antes disso, com 200 ms. **Ainda não estão provados.** No [teste de carga de 2026-12-23](https://github.com/kumi-blocks/mamori/actions/runs/51347628158), com 1 ms de rede, limite por conta e 80% do teto, o p99 de decidir teve mediana de 93 ms, e a pior das 5 rodadas deu 467 ms. A máquina era compartilhada. O `enforce` só abre depois de medir em ambiente dedicado (entrega 3.6).
 - **Disjuntor** por instância do Kura, só para falha de transporte e 5xx, e um teto de chamadas simultâneas por tenant, para um não derrubar os outros.
-- **Acerto parado:** alerta com 1 min. Com 10 min, antes de a reserva vencer, o Kura trata o controle daquele tenant como indisponível. Um acerto que o Mamori recusa de vez sai da fila com alerta e não trava o tenant.
+- **Acerto parado:** alerta com 1 min. Com 10 min, antes de a reserva vencer, o Kura trata o controle daquele tenant como indisponível. Um acerto que o Mamori recusa de vez sai da fila com alerta e não trava o tenant. Falta de token não é recusa: o acerto espera (seção 7).
+
+**A cota de requisições.** Hoje o Mamori tem um balde por tenant, com a taxa do contrato, e cada lançamento gasta duas chamadas. Um app do cliente poderia esgotá-lo e parar o ledger.
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| **A. Um balde próprio para `service:kura`, por tenant** | Mais uma taxa para configurar | **Escolhida** |
+| B. O Kura sem limite | Uma falha em laço no Kura derruba o Mamori para todos | Rejeitada |
+| C. O mesmo balde, com taxa maior | O app do cliente continua podendo esgotá-lo | Rejeitada |
+
+O balde do Kura começa em 3 vezes a taxa do contrato: decidir, confirmar e uma folga para o agendador, que não passa pelo limite do Kura. É um palpite, a medir em `observe`. O balde é escolhido pelo `kumi_caller` do token, na libs, nunca num handler.
 
 **Quem muda:** `PUT /v1/ledgers/{id}/control` muda o estado, suspende e escolhe o que fazer na revisão (`refuse` ou `hold`). Escopo `kura:ledger-controls:write`, só pessoa do tenant, com `fresh_mfa`. Nenhum operador da Kumi tem rota. Cada mudança vai à trilha, e cada transação guarda `control` (`decided`, `unguarded` ou `none`) e o id da decisão.
 
@@ -256,17 +277,44 @@ A **conexão** é um app dentro do tenant do cliente:
 - **A prova é a chave do Kura** (`private_key_jwt`). O endereço das chaves vem da lista de serviços do Kagi, nunca do pedido. Não há segredo para guardar.
 - O token sai com o `tid` do cliente, `kumi_caller: service:kura`, `aud: mamori`, um escopo só, 5 min, preso por DPoP. O pedido não tem campo de tenant.
 - **É igual no SaaS, no BYOC e no agendador.** Outro emissor no BYOC cadastra um cliente com os mesmos claims e a chave do Kura.
+- **`service:<nome>` num tenant de cliente só sai de um app do tipo conexão.** Hoje o Kagi recusa emiti-lo fora do tenant da plataforma. A trava abre só para esse tipo, que nenhuma rota de `/v1/apps` cria ou muda.
 - **A revogação de hoje já serve**, porque compara tenant e cliente.
+
+**A lista de IPs do cliente não vale para a conexão.** O Kagi a aplica a todo token de app do tenant. Com ela ligada, o Kura não receberia token, e todo lançamento viraria 503.
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| **A. A conexão fica fora da lista** | O cliente não restringe de que rede o Kura chama | **Escolhida** |
+| B. O cliente põe o IP do Kura na lista | É um endereço interno, que muda sem aviso. Um esquecimento para o ledger | Rejeitada |
+
+A lista protege um segredo que pode vazar do cliente. A conexão não tem segredo: a prova é a chave do Kura, com DPoP. A tela da conexão diz que a lista não vale para ela.
+
+**Apagar a conexão com o controle ligado:**
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| **A. Apagar vale na hora, e o ledger em `enforce` responde 503** | Quem apaga sem ler o aviso para os lançamentos | **Escolhida** |
+| B. O Kagi recusa enquanto houver ledger em `enforce` | O Kagi dependeria do Kura, e o cliente não poderia cortar o acesso numa emergência | Rejeitada |
+| C. O Kura desliga o controle sozinho | Quem só tem `kagi:connections:write` desligaria o controle sem `kura:ledger-controls:write` | Rejeitada |
+
+- O Mado mostra antes quais ledgers estão em `observe` ou `enforce` e leva a desligar o controle primeiro. É aviso, não trava: a API do Kagi aceita apagar.
+- A pessoa volta a lançar recriando a conexão, suspendendo o controle ou passando a `off`. As duas últimas moram no Kura e não dependem da conexão.
+- **Ligar `observe` ou `enforce` exige a conexão pronta:** o Kura pede um token antes de aceitar a mudança.
+- **Os acertos pendentes esperam até 31 dias**, com alerta. A conexão recriada tem o mesmo `client_id`, então as decisões continuam sendo dela, e a confirmação entra como `late`. Depois disso, saem da fila com registro na trilha: o maior período de um limite é o mês, que já acabou, e a confirmação não mudaria mais nenhuma decisão. O Mamori aceita a confirmação de um período cujo contador ele já apagou (40 dias depois do início).
 
 No Mamori, `service:kura` só toca contextos `kura:<ledger>`, e nenhum app escreve neles. Um contexto sem política ligada é recusado.
 
 **O que muda no ADR 42:**
 
-- `own` aceita `service:<nome>`, mas só por uma conexão. O serviço continua sem poder escolher o tenant.
+- `own` aceita `service:<nome>`, mas só por uma conexão. A regra 2, que hoje o recusa, muda na `kumi-auth`. Quem lê os contratos (Kagi e Mado) recebe a versão nova antes de o Mamori declarar `service:kura`, ou não sobe. O serviço continua sem poder escolher o tenant.
 - A conciliação dos serviços na subida do Kagi **não** dá esses escopos ao app do serviço. E a conexão tem um id próprio, `kura-connection`: no BYOC, o tenant da plataforma é o do cliente, e os dois apps teriam o mesmo nome.
 - A regra do dono ganha uma ressalva: um serviço só age por um tenant pela conexão que o cliente criou, num escopo que não lê dado, visível e revogável.
 
-O `serviceclient` ainda não tem quem o use. Falta nele DPoP, um token por tenant e renovar antes de vencer, para a emissão não gastar os 250 ms.
+**O `serviceclient` já é usado pelo Kanri**, para aplicar o estado dos tenants no Kagi. O que muda nele não pode quebrar esse uso:
+
+- **DPoP opcional.** O Kanri segue como está.
+- **Um token por tenant**, com a emissão de um sem travar os outros.
+- **Renovar em segundo plano.** Ele já renova 30 s antes de vencer, mas dentro da requisição e com uma trava: um Kagi lento atrasaria todos os lançamentos. Passa a haver uma renovação por vez em cada tenant, e o token atual serve enquanto isso. Só a primeira emissão de um tenant espera.
 
 | Ataque | O que consegue | O que limita |
 |---|---|---|
@@ -307,12 +355,27 @@ O produto vem primeiro, e a integração com o Kura depois.
 |---|---|---|
 | 1. Produto mínimo | Regras, políticas, limites, decisão por HTTP, `advisory`, fuso, escopos e eventos. Entrada no catálogo do Kanri e na licença, chart, documentação e a área do Mado (políticas, limites, decisões) | Um tenant só com `mamori` faz o caminho inteiro, do contrato à decisão confirmada, sem o Kura instalado. O teste de carga publica p99 e o teto de um contador disputado |
 | 2. Revisão | Fila no Mado, prazos, evento e webhook | Um ledger de fora da Kumi recebe a decisão da pessoa e age |
-| 3. Kura ligado | Conexão, integração da seção 5 com o destino no hold, e `refuse` na revisão | Nenhuma operação que a seção 5 manda decidir passa sem decisão num ledger ligado |
+| 3. Kura ligado | Conexão, integração da seção 5 com o destino no hold, e `refuse` na revisão. Em seis entregas, abaixo | Nenhuma operação que a seção 5 manda decidir passa sem decisão num ledger ligado |
 | 4. Revisão com hold | Seção 6 no Kura | Derrubar cada serviço no meio de uma revisão não prende nem perde dinheiro |
 | 5. Simulação | Seção 8 | O resultado bate com o da mesma política em `advisory` |
 | 6. Sinais | Janela móvel ("5 em 10 minutos"), destinatário novo, desvio da média | ADR próprio, com a medição da fase 1 em mãos |
 
-As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que o Tracer não oferece por HTTP. A fase 4 é a melhor demonstração para quem usa o Kura. A fase 3 depende da conexão no Kagi, do DPoP no `serviceclient` e das fases 1 e 2 do ADR 42. A simulação não depende do Kura e pode passar na frente.
+As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que o Tracer não oferece por HTTP. A fase 4 é a melhor demonstração para quem usa o Kura. A fase 3 depende das fases 1 e 2 do ADR 42, já feitas. A simulação não depende do Kura e passou na frente.
+
+**A ordem da fase 3:**
+
+| Entrega | Onde | O que muda | Pronto quando |
+|---|---|---|---|
+| 3.1 | libs | `serviceclient` (seção 7), `own` com `service:<nome>` e o balde por serviço | Os testes do Kanri passam sem mudança nele. Um Kagi lento não atrasa quem tem token válido |
+| 3.2 | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
+| 3.3 | mado | Criar e apagar a conexão, com o aviso | Quem apaga vê os ledgers afetados |
+| 3.4 | mamori | Aceitar o Kura | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app |
+| 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
+| 3.6 | kura | `enforce`: transação, depois agendada, depois hold com destino. Suspensão e disjuntor | O prazo de 250 ms foi medido em ambiente dedicado, e as verificações da seção 5 passam |
+
+- **3.4 é trabalho do Mamori, que ainda falta por inteiro.** Hoje ele recusa todo contexto `kura:`, só aceita apps em `mamori:decisions:write`, não tem `POST /decisions/unguarded` e recusa a mesma chave com outro pedido, que para o Kura precisa substituir a tentativa anterior.
+- **`observe` sai antes de `enforce`** porque prova a conexão, o token e a fila com tráfego real, sem poder parar o ledger.
+- **`enforce` só abre para o cliente com transação, agendada e hold prontos.** Antes disso, a API o recusa: um ledger "controlado" com um caminho aberto engana quem o ligou.
 
 ## Rejeitado
 
@@ -343,6 +406,11 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 - Um proxy entrega o pedido ao Mamori e corta a resposta: o Kura responde 503, e a repetição dá uma decisão, uma reserva e um lançamento. Depois de 16 min, dá uma reserva nova.
 - Ledger em `observe` com o Mamori fora: lança com a latência de hoje, e o valor aparece nos limites depois, uma vez.
 - Mamori que negou e teve a resposta cortada: nada é lançado.
+- Repetir uma chave lançada há mais de 7 dias, em `enforce`: 422 com código próprio, e nada é lançado.
+- Um app do cliente esgota a cota dele no Mamori: o Kura continua decidindo.
+- Tenant com lista de IPs que não tem o Kura: a conexão recebe token, e um app comum fora da lista não.
+- Apagar a conexão em `enforce`: 503. Recriar: os acertos pendentes são entregues uma vez.
+- Kagi lento com um token válido em mãos: nenhum lançamento espera por ele.
 - Mudar a tarifa entre a decisão e o lançamento: 503, e a repetição lança com a tarifa nova já decidida.
 - Dois pedidos com a mesma chave ao mesmo tempo: o perdedor não libera a reserva do vencedor.
 - Mamori fora do ar: 503 sem esgotar as conexões do Kura. Uma agendada continua agendada. Com a suspensão, lança, e o valor aparece nos limites depois.
@@ -364,4 +432,6 @@ Identidade do Kura, queda do Mamori e destino no hold tiveram três desenhos ind
 - **Da revisão final:** o estado `observe`. Nenhum desenho notou que recusar na queda pararia um ledger que só observa.
 - **Do avaliador:** o conflito de nomes no BYOC e a tarifa que muda no meio do caminho.
 
-As linhas de código citadas foram lidas. Nada foi executado: prazos e limites são palpites até a medição da fase 1.
+As linhas de código citadas foram lidas. Nada foi executado: prazos e limites são palpites até a medição da entrega 3.5.
+
+A revisão de 2026-12-24 leu o código da libs, do Kagi, do Kura e do Mamori antes da fase 3 e também não executou nada. As escolhas dela (chave antiga, cota, lista de IPs e conexão apagada) não passaram pelos três desenhos.
