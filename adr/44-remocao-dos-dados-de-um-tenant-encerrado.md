@@ -103,7 +103,7 @@ Cada serviço responde com `<serviço>.erasure.reported.v1`, no tópico interno 
 
 | Serviço | Para em `drain` | Continua em `drain` | Continua em `erase` |
 |---|---|---|---|
-| Kura | agendador, expiração de holds, fechamento diário | relay, projeção, expurgo de idempotência | nada do tenant |
+| Kura | agendador, expiração de holds, fechamento diário | relay, projeção, expurgo de idempotência, fila do controle (ADR 43) | nada do tenant |
 | Mamori | expiração de decisões, simulações | relay, limpeza | nada do tenant |
 | Nagare | `dispatch`, `rewrap` | relay, limpeza | nada do tenant |
 | Kiroku | geração de exportações | ingestão, relay, checkpoint, arquivo, retenção | **checkpoint e arquivo**, até o último mês ser arquivado |
@@ -156,7 +156,7 @@ A simulação usa as mesmas classes e filtros da remoção e troca só o `DELETE
 |---|---|---|---|
 | **Kagi** | Pessoas, senhas e fatores, apps e segredos, sessões e tokens, provedores e vínculos de SSO, convites, recuperações, domínios, logos | `tenants` (estado, versão, datas) | Impede recriar a organização |
 | | | **H** `audit_log` (ids, IP, ação) | O Marco Civil pede 6 meses de registros de acesso, mais que os 90 dias. A tabela também recusa `DELETE` por trigger |
-| **Kura** | Respostas de idempotência, `inbox` e `outbox` já publicado | **H** Todo o resto: lançamentos, contas, saldos, holds, fechamentos, titulares, catálogo e modelo de leitura | Pode haver dever de guarda do cliente regulado. O modelo de leitura não pode ser refeito, porque os tópicos só têm 7 dias |
+| **Kura** | Respostas de idempotência, fila do controle, `inbox` e `outbox` já publicado | **H** Todo o resto: lançamentos, contas, saldos, holds, fechamentos, titulares, catálogo e modelo de leitura | Pode haver dever de guarda do cliente regulado. O modelo de leitura não pode ser refeito, porque os tópicos só têm 7 dias |
 | **Mamori** | Pedidos completos, reservas, contadores, simulações, `outbox` já publicado | **H** Decisões, revisões, políticas e versões, contextos | Explicam por que uma transação passou ou foi barrada. O motivo de uma revisão é texto livre e pode ter dado pessoal |
 | **Nagare** | Tudo: assinaturas, URLs, segredos, eventos, entregas, contadores | Nada | É cópia ou configuração sem uso após o encerramento |
 | **Kiroku, Postgres** | Entradas, cabeças, checkpoints, estados de alvo, nomes de atores, configuração, exportações | Nada | A trilha de mudanças continua no arquivo |

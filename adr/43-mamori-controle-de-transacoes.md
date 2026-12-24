@@ -1,7 +1,7 @@
 # 43: Mamori, controle de transações: regras, limites e revisão
 
 - **Status:** Aceito em 2026-12-23. Fases 1, 2 e 5 (simulação) implementadas
-- **Data:** 2026-12-22. Revisado em 2026-12-24, antes da fase 3 (seções 5 e 7, e a ordem da fase 3), e de novo na entrega 3.4 (seções 3 e 7, e o que passa para a 3.5 e a 3.6)
+- **Data:** 2026-12-22. Revisado em 2026-12-24, antes da fase 3 (seções 5 e 7, e a ordem da fase 3), de novo na entrega 3.4 (seções 3 e 7, e o que passa para a 3.5 e a 3.6), e antes da 3.5 (seção 5: o `observe`, a fila, o prazo no `COMMIT`; seção 7: ligar exige política)
 - **Base:** ADR 02, 03, 04, 07, 08, 13, 15, 16, 21, 23, 25, 32, 40, 41 e 42
 - **Ajusta:** `13` e `41` (o catálogo de produtos vendidos ganha `mamori`), `42` seções 3 e 4 (a conexão que o cliente cria para um serviço, seção 7)
 - **Substitui:** a decisão antiga de usar o Valkey para os contadores do Mamori, citada no ADR 04
@@ -164,10 +164,26 @@ A recusa também evita um lançamento repetido por engano. O `unguarded` usa com
 | Estado | O que o Kura faz |
 |---|---|
 | `off` | Nada (padrão) |
-| `observe` | Lança como hoje e envia depois, pela mesma fila dos acertos, como `unguarded`. Sem espera e sem risco: o Mamori fora do ar não afeta o ledger. É como um cliente começa |
+| `observe` | Lança como hoje e envia depois, pela mesma fila dos acertos, como `unguarded`. Sem espera e sem risco: o Mamori fora do ar não afeta o ledger. É como um cliente começa. Os detalhes estão abaixo |
 | `enforce` | Pergunta antes. Sem resposta, não lança. É o "ledger controlado" deste ADR |
 
 Sem o `observe`, uma queda pararia até quem só está experimentando uma política. A suspensão abaixo é um `observe` com hora para acabar.
+
+#### Como o `observe` envia
+
+- **O que conta:** transação e agendada, no lançamento, e hold no commit, com o valor usado. Hold criado, cancelado ou vencido não vai: o `unguarded` não tem devolução, e um hold cancelado contaria para sempre. Um hold que atravessa a virada do período conta num período em `observe` e em outro em `enforce`.
+- **O pedido:** contas e titulares vão pelo id, nunca por nome ou documento. Com mais de uma conta debitada, a origem não vai, e a regra que a lê fica inconclusiva. Com mais de um ativo, vai um registro por ativo. Em `enforce`, um lançamento com mais de um ativo é recusado, porque duas decisões não são atômicas.
+- **A transação guarda `control` = `unguarded`, sem o id da decisão.** O id só chega depois, e transação pronta não se altera. O id da transação já é a chave no Mamori.
+
+| Fila | Contra | Veredito |
+|---|---|---|
+| **A. Tabela no banco do ledger, com entrega por HTTP** | Uma linha a mais por lançamento observado | **Escolhida.** Grava com o lançamento ou não grava, e cada tenant falha sozinho |
+| B. Outbox e Redpanda | O tópico guarda 7 dias, não 31, e um tenant sem conexão para a partição dos outros | Rejeitada |
+| C. Ler `transactions` por cursor | A hora da linha é anterior ao commit, então o cursor pode pular uma | Rejeitada |
+
+- **Nenhuma conexão com o banco fica aberta durante a chamada.** O worker reserva um lote, chama e apaga.
+- **A fila tem limite:** 5 milhões de registros por tenant, configurável, uns 3,3 GB (653 bytes por linha, medido num Postgres 18 local). Acima dele, ou com 31 dias, saem os mais antigos, com registro na trilha e alerta. O lançamento nunca falha por causa da fila. O limite não vale para confirmar e liberar decisões do `enforce`.
+- **Na remoção do tenant (ADR 44),** a fila é da classe `erase`. O worker segue até ela vencer ou esvaziar, e uma linha que sobre em `drain` é bloqueio com motivo.
 
 #### Quando o Mamori não responde, em `enforce`
 
@@ -180,6 +196,8 @@ Sem o `observe`, uma queda pararia até quem só está experimentando uma polít
 - **Nada além de um `allow` conhecido e conferido vira lançamento.** Timeout, 5xx, 401, 403, 429 e resposta desconhecida viram 503.
 - **Suspensão:** até 4 h, com motivo. Termina sozinha. Mora no Kura, então funciona com o Mamori fora.
 - **Prazo:** 250 ms por chamada, 2 s no agendador. O Mamori desiste da própria transação antes disso, com 200 ms. **Ainda não estão provados.** No [teste de carga de 2026-12-23](https://github.com/kumi-blocks/mamori/actions/runs/51347628158), com 1 ms de rede, limite por conta e 80% do teto, o p99 de decidir teve mediana de 93 ms, e a pior das 5 rodadas deu 467 ms. A máquina era compartilhada. O `enforce` só abre depois de medir em ambiente dedicado (entrega 3.6).
+- **O prazo do pedido** é um só e conta da entrada: 1,25 s, sendo 250 ms do Mamori e 1 s para lançar. O 1 s ainda está em medição no Kura. Se não resta tempo para a chamada e o lançamento, 503 sem perguntar.
+- **O prazo não cancela um `COMMIT` já enviado.** Vencido antes, desfaz, e o 503 quer dizer que nada foi gravado. Depois de enviado, o `COMMIT` tem limite próprio. Se ele vence ou a conexão cai, o resultado é incerto: 503 com código próprio, que manda repetir com a mesma chave, e o Kura não libera a reserva.
 - **Disjuntor** por instância do Kura, só para falha de transporte e 5xx, e um teto de chamadas simultâneas por tenant, para um não derrubar os outros.
 - **Acerto parado:** alerta com 1 min. Com 10 min, antes de a reserva vencer, o Kura trata o controle daquele tenant como indisponível. Um acerto que o Mamori recusa de vez sai da fila com alerta e não trava o tenant. Falta de token não é recusa: o acerto espera (seção 7).
 
@@ -193,7 +211,7 @@ Sem o `observe`, uma queda pararia até quem só está experimentando uma polít
 
 O balde do Kura começa em 3 vezes a taxa do contrato: decidir, confirmar e uma folga para o agendador, que não passa pelo limite do Kura. É um palpite, a medir em `observe`. O balde é escolhido pelo `kumi_caller` do token, na libs, nunca num handler.
 
-**Quem muda:** `PUT /v1/ledgers/{id}/control` muda o estado, suspende e escolhe o que fazer na revisão (`refuse` ou `hold`). Escopo `kura:ledger-controls:write`, só pessoa do tenant, com `fresh_mfa`. Nenhum operador da Kumi tem rota. Cada mudança vai à trilha, e cada transação guarda `control` (`decided`, `unguarded` ou `none`) e o id da decisão.
+**Quem muda:** `PUT /v1/ledgers/{id}/control` muda o estado, suspende e escolhe o que fazer na revisão (`refuse` ou `hold`). Escopo `kura:ledger-controls:write`, só pessoa do tenant, com `fresh_mfa`. Nenhum operador da Kumi tem rota. Cada mudança vai à trilha, e cada transação guarda `control` (`decided`, `unguarded` ou `none`). Quando é `decided`, guarda também o id da decisão.
 
 #### O destino no hold
 
@@ -300,7 +318,7 @@ A lista protege um segredo que pode vazar do cliente. A conexão não tem segred
 
 - O Mado mostra antes quais ledgers estão em `observe` ou `enforce` e leva a desligar o controle primeiro. É aviso, não trava: a API do Kagi aceita apagar.
 - A pessoa volta a lançar recriando a conexão, suspendendo o controle ou passando a `off`. As duas últimas moram no Kura e não dependem da conexão.
-- **Ligar `observe` ou `enforce` exige a conexão pronta:** o Kura pede um token antes de aceitar a mudança.
+- **Ligar `observe` ou `enforce` exige a conexão pronta e uma política no contexto do ledger:** o Kura pede um token e chama `POST /evaluations`, que não grava nada, antes de aceitar a mudança. Sem a política, todo registro seria recusado.
 - **Os acertos pendentes esperam até 31 dias**, com alerta. A conexão recriada tem o mesmo `client_id`, então as decisões continuam sendo dela, e a confirmação entra como `late`. Depois disso, saem da fila com registro na trilha: o maior período de um limite é o mês, que já acabou, e a confirmação não mudaria mais nenhuma decisão. O Mamori aceita a confirmação de um período cujo contador ele já apagou (71 dias depois do início: 40 do maior período e 31 do acerto atrasado).
 
 No Mamori, `service:kura` só toca contextos `kura:<ledger>`, com o id do ledger, e nenhum app escreve neles. A pessoa liga a política pelo mesmo caminho de qualquer contexto. Um contexto sem política ligada é recusado.
@@ -371,7 +389,7 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 | 3.2 (feita) | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
 | 3.3 (feita) | mado | Criar e apagar a conexão, com o aviso | Quem apaga lê o que para. A lista dos ledgers afetados depende do `control` e entra com a 3.5 |
 | 3.4 (feita) | mamori | Aceitar o Kura, com o motivo de cada operação em `x-kumi-service` (ADR 42, seção 3) | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app. O Kura só lê o resultado da decisão que ele criou |
-| 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos. No Mado, a lista dos ledgers ligados no aviso de quem apaga a conexão, e o aviso de uma política ligada a um ledger que nunca enviou decisão | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
+| 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos. O fluxo de rede de `kura` para `mamori` (ADR 46). No Mado, a lista dos ledgers ligados no aviso de quem apaga a conexão, e o aviso de uma política ligada a um ledger que nunca enviou decisão | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
 | 3.6 | kura | `enforce`: transação, depois agendada, depois hold com destino. Suspensão e disjuntor. Liberar a tentativa que tomou o lugar de uma já lançada (seção 3) | O prazo de 250 ms foi medido em ambiente dedicado, e as verificações da seção 5 passam |
 
 - **`observe` sai antes de `enforce`** porque prova a conexão, o token e a fila com tráfego real, sem poder parar o ledger.
@@ -405,6 +423,8 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 - Repetir um pedido com a mesma chave: uma decisão, uma reserva, um lançamento.
 - Um proxy entrega o pedido ao Mamori e corta a resposta: o Kura responde 503, e a repetição dá uma decisão, uma reserva e um lançamento. Depois de 16 min, dá uma reserva nova.
 - Ledger em `observe` com o Mamori fora: lança com a latência de hoje, e o valor aparece nos limites depois, uma vez.
+- Fila acima do limite ou com 31 dias: saem os mais antigos, a trilha diz quantos, e o lançamento não falha.
+- Banco lento exatamente no `COMMIT`, além do prazo do pedido: o lançamento termina e responde certo. Conexão cortada ali: 503 que manda repetir, e a repetição dá um lançamento só.
 - Mamori que negou e teve a resposta cortada: nada é lançado.
 - Repetir uma chave lançada há mais de 7 dias, em `enforce`: 422 com código próprio, e nada é lançado.
 - Um app do cliente esgota a cota dele no Mamori: o Kura continua decidindo.
