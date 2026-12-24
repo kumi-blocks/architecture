@@ -1,6 +1,8 @@
 # 36: Postgres de um ambiente da Kumi: CloudNativePG no dev, o gerenciado do cliente no BYOC, e um só jeito de criar roles, bancos e schemas
 
-- **Status:** Proposto em 2026-12-18 (KUM-129, fase 3)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3). A decisão vale para os dois casos, mas só o dev e o local estão implementados
+- **Implementado (2026-12-24):** os charts `kumi-postgres` e `kumi-provision`, usados pelo dev e pelo local.
+- **Não testado:** o BYOC. O `kumi-provision` nunca rodou contra um banco gerenciado de nuvem. O Kanri e o Mado ainda usam um role só, dono e aplicação, e as perguntas do fim continuam abertas.
 - **Data:** 2026-12-18
 - **Base:** ADR 07 e 21 (RLS; o role da aplicação nunca é dono, superusuário nem `BYPASSRLS`), 31 (Kagi e Casdoor no mesmo banco, schemas `casdoor` e `kumi_identity`), 35 (segredos); os `migrate up` dos serviços no branch `kum-129-mado`; o stack local em `.run/stack`
 - **Substitui:** o `kumi-postgres` antigo (roles gerenciados e `Database` do CloudNativePG) e o `psql` do `.run/stack/up.sh`

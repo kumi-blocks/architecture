@@ -1,6 +1,6 @@
 # 37: Observabilidade de um ambiente da Kumi: OTLP para um Collector, e o LGTM num pod só no dev
 
-- **Status:** Proposto em 2026-12-18 (KUM-129, fase 3)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3) e implementado no Collector e no chart `kumi-lgtm`. Pendente: painéis e alertas da Kumi, a autenticação da telemetria (`42`, seção 8) e as perguntas do fim
 - **Data:** 2026-12-18
 - **Base:** ADR 00 (só self-hosted), 23 (trilha de acesso do Kiroku pelo Collector), 09 seção 5 (BYOC); a lib `kumi-observability`; `kiroku/deploy/otel-collector/access-pipeline.yaml`; o stack local em `.run/stack`
 - **Substitui:** o Prometheus, o Loki e o Tempo separados que o `kumi-gitops` antigo previa e nunca subiu
@@ -9,7 +9,7 @@
 
 ### O que os serviços emitem
 
-- Os seis serviços mandam **traces, métricas e logs por OTLP/HTTP** para `OTEL_EXPORTER_OTLP_ENDPOINT`. Nenhum expõe `/metrics` para raspagem.
+- Os sete serviços mandam **traces, métricas e logs por OTLP/HTTP** para `OTEL_EXPORTER_OTLP_ENDPOINT`. Nenhum expõe `/metrics` para raspagem.
 - O Kiroku lê o tópico `kumi.access.v1`, que **só o Collector escreve**: os registros de log com `kumi.audit=access` saem por um pipeline à parte, com `acks=all` e fila sem limite de tempo (ADR 23). Sem o Collector, o Kiroku não recebe a trilha de acesso.
 
 ### Forças

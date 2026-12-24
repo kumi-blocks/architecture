@@ -4,6 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: console Mado (desenho aprovado em 17/12/2026)" do KUM-54 e a tabela de decisões dele. ADRs 01, 02, 03, 04, 05 (item 8), 06, 09, 10, 13, 14, 16, 19, 20, 21, 22 e 23.
 - **Número:** o 23 é o Kiroku (KUM-128, ainda em branch). Este é o próximo livre.
+- **Ajustado por:** `30` (o login é uma tela do console), `32` (as marcas de step-up vêm do contrato), `40` (o Kanri responde o desafio do RFC 9470, e `KANRI-0003` sai) e `42` (convite do primeiro admin por email).
 
 ## Contexto
 
@@ -180,7 +181,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 - **Antes de enviar.** Uma operação de dinheiro (`MoneyPermissions` da `kumi-auth`) ou do ciclo de vida do tenant (`kanri:tenants:lifecycle`: suspender, reativar, pedir e aprovar encerramento) com sessão sem `mfa` no `amr` não sai do BFF: 401 `application/problem+json` com `code: MADO-0001` (`step_up_required`) e a URL de `/bff/login?step_up=1&return_to=…`. A SPA guarda o rascunho e a `Idempotency-Key`, mostra a confirmação do desenho e segue a URL.
 - **Depois de enviar.** Uma resposta 401 de qualquer produto com `insufficient_user_authentication` (RFC 9470) vira a mesma resposta `MADO-0001`.
-- **Por que o ciclo de vida está na lista de antes.** O Kanri recusa sem MFA com o próprio `403 KANRI-0003`, não com o 401 do RFC 9470, então a regra de depois não o pega. A permissão entra na lista do BFF em vez de o BFF traduzir um código de produto. Quando o Kanri responder pelo RFC 9470, a entrada pode sair.
+- **Por que o ciclo de vida estava na lista de antes** (não vale mais desde a ADR 40, em que o Kanri responde pelo RFC 9470). O Kanri recusava sem MFA com o próprio `403 KANRI-0003`, não com o 401 do RFC 9470, então a regra de depois não o pegava. A permissão entrou na lista do BFF em vez de o BFF traduzir um código de produto.
 - O step-up pede `prompt=login`. O MFA vale o resto da sessão de até 8 h, contadas do primeiro login.
 - **Dependência a verificar no Kagi:** com `prompt=login`, o cookie de "lembrar MFA" não pode pular o segundo fator, senão o step-up volta sem `mfa` e repete. Fica coberto no e2e; se falhar, é uma mudança no Kagi registrada como dependência.
 
@@ -217,7 +218,7 @@ Todas as colunas marcadas como cifradas usam `keys.EnvelopeCipher` com `KEYS_CIP
 
 - **Borda.** `console.<domínio>` vai inteiro para o Mado (`/`, `/t/*`, `/bff/*`, `/api/*`, `/assets/*`), pela Gateway API no SaaS (ADR 01) e pelo gateway do cliente no BYOC.
 - **Chart.** `mado/deploy/chart`, o primeiro chart de serviço do workspace: Deployment (réplicas sem estado), Service, HTTPRoute opcional, Secret da KEK (BYOC), ConfigMap com as URLs dos produtos e a fonte do contrato, montagem da licença e do `tenants.json` quando `contract.source=file`, Job de migração.
-- **Adiado no KUM-129.** O chart não foi feito neste card, por decisão do dono do produto: o Mado roda só localmente por enquanto (`make run`, `config/local.env`). A borda e o chart acima continuam sendo o desenho para quando o console for implantado.
+- **Adiado no KUM-129, e feito depois** em `kumi-helm/charts/platform-mado`. O chart não foi feito neste card, por decisão do dono do produto.
 - **BYOC.** O chart guarda-chuva ainda não existe em nenhum repositório. Quando existir, o Mado entra como dependência com `mado.enabled: true` por padrão. Criar o chart guarda-chuva não é escopo deste card.
 
 ### 12. O que o Mado não faz
@@ -351,12 +352,12 @@ Fica fora, em card próprio: convite por email (29), renomear e apagar pessoa no
 | `prompt=login` ignora o MFA lembrado (seção 7) | existe; o e2e pede o código de novo no step-up | nada |
 | Medição de uso no Kanri (`GET /v1/tenant/usage`) | **não existe** | a tela mostra plano, limites e `usage_blocked`, sem uso |
 | OpenAPI do Kiroku | existe (`kiroku/api/openapi/kiroku.v1.yaml`) | copiado para `contracts/`; Auditoria no console |
-| Step-up do Kanri pelo RFC 9470 | **não existe**: o Kanri responde `403 KANRI-0003` | o BFF pede o MFA antes de enviar `kanri:tenants:lifecycle` (seção 7) |
+| Step-up do Kanri pelo RFC 9470 | existe a partir da ADR 40 (`fresh_mfa`); `KANRI-0003` saiu | traduz o desafio do Kanri em `MADO-0001`, com o `max_age` |
 | Leitura do pedido de encerramento em aberto no Kanri | **não existe** | quem pede vê o prazo na resposta; o outro operador vê sempre "Aprovar encerramento", e o Kanri recusa com `KANRI-0004` quando não há pedido |
-| Chart do Mado (seção 11) | **adiado**: o console roda só localmente por enquanto | nada; entra num card próprio quando o console for implantado |
+| Chart do Mado (seção 11) | existe (`kumi-helm/charts/platform-mado`), usado pelo `kumi-gitops` | nada |
 | Nome no token do app de console (13.1) | existe a partir da ADR 27 (claim `name`); o email fica fora (ADR 27, Respostas) | usa o nome do token; busca pelo proxy só o nome de outras pessoas |
 | Recusar `platform-operator` fora do tenant da plataforma (13.4) | existe a partir da ADR 26 (`KAGI-0010`); o `GET /v1/scopes` já não lista esses itens para clientes | mostra o que o Kagi lista; um profile antigo que a pessoa ainda tem aparece para poder ser tirado |
-| Convite, ou senha inicial que expira, ao criar pessoa pela plataforma (13.6) | **não existe** | o BFF orquestra app temporário, pessoa e remoção do app; a senha inicial é gerada e mostrada uma vez |
+| Convite, ou senha inicial que expira, ao criar pessoa pela plataforma (13.6) | existe a partir da ADR 42: convite por email, confirmado por um segundo operador | pede o convite ao Kagi; nenhuma senha passa pelo console |
 | Nome do autor (`actor.label`) nos eventos de auditoria (13.7) | preenchido a partir da ADR 27 por Kagi, Kanri, Nagare e Kiroku com o claim `name`; o Kura ganha pelo join | usa o label; resolve pelo Kagi só quando falta |
 | `POST /v1/users` com username repetido responder 409, não 500 (13.6) | existe a partir da fase 1 (ADR 24, seção 14) | mostra o detalhe do Kagi |
 | Chart guarda-chuva do BYOC | **não existe** | o chart do Mado entra como dependência quando existir |

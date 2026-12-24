@@ -8,7 +8,7 @@ Aprovadas em bloco pelo usuário em 2026-12-17. Os ADRs `01` a `04` passam a Ace
 4. **Cota:** nos planos pagos, a cota estoura e o excedente é cobrado (`soft`). Trial e gratuito têm corte duro (`hard`), por evento, em segundos.
 5. **Rate limit:** no produto, depois de verificar o token. Exato com Valkey no SaaS, em memória no BYOC.
 6. **Licença** em todo cenário, inclusive no SaaS: arquivo assinado verificado offline, na partida e a cada hora. Licença vencida bloqueia operações administrativas e upgrades, nunca o caminho do dinheiro.
-7. **Usuário federado:** os escopos que movem dinheiro exigem MFA comprovado (`acr`/`amr`).
+7. **Usuário federado:** os escopos que movem dinheiro exigem MFA comprovado (`acr`/`amr`). **Ajustado pelo `32` (mudança de 2026-12-18):** o `tenant-admin` pode desligar o segundo fator das pessoas do tenant, e então o dinheiro passa sem ele. O DPoP continua sempre obrigatório.
 8. **Console:** BFF, e o token nunca fica no navegador.
 9. **Chave de assinatura no SaaS:** uma só, num KMS que não deixa exportar. Chave por tenant fica para depois.
 10. **Suspensão:** também desativa a organização no Casdoor, só como efeito na identidade (impede tokens novos). Quem recusa as requisições é o produto, pelo registro do tenant.

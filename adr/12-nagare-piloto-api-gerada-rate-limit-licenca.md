@@ -1,6 +1,6 @@
 # 12: Nagare, piloto da API gerada do código, com rate limit e licença
 
-- **Status:** Proposto em 2026-12-17 (KUM-116)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-116). Implementado. Pendente: o `/readyz` informativo da licença, que o `kumi-runtime` ainda não permite, e os headers de taxa no contrato do Nagare, que o Kura e o Mamori já declaram
 - **Data:** 2026-12-17
 - **Base:** ADR 10 (documentação de API code-first com huma), ADR 04 (rate limit e licença), ADR 02 (ordem fixa no produto), decisões do `05`
 - **Completa:** o ADR 10 no que ele deixou para o piloto (D4: o Nagare migra antes do Kura)

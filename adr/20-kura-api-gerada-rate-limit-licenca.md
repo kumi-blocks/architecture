@@ -1,9 +1,10 @@
 # 20: Kura, API gerada do código, com rate limit e licença
 
-- **Status:** Proposto em 2026-12-17 (KUM-117)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-117). Implementado. Pendente: a medição de latência sob carga
 - **Data:** 2026-12-17
 - **Base:** ADR 10 (documentação de API code-first com huma), ADR 12 (piloto no Nagare), ADR 04 (rate limit e licença), ADR 02 (ordem fixa no produto), ADR 16 (DPoP e MFA nos escopos de dinheiro)
 - **Completa:** o ADR 12 na seção "Para o card do Kura"
+- **Ajustado por:** `21` (o Hashira sai), `32` (escopo próprio para o estorno; o tenant pode desligar o segundo fator, e o DPoP continua obrigatório) e `42` (`callers` e `tenant` em cada escopo; a taxa vem do contrato).
 
 > **Atualização (2026-12-22):** toda escrita que recebe `Idempotency-Key` guarda e repete a resposta, com a regra das rotas de dinheiro, na mesma transação da escrita (`internal/idempotency`). Fora do dinheiro a chave é opcional, porque o que é único (nome, código, documento, `alias`, `external_id`) já barra a segunda criação. Voltam ao contrato dessas rotas o `Idempotent-Replayed`, o `KUMI-0008` e o `KUMI-0009`. De titular só o id fica guardado: a repetição devolve o titular como está agora, para nome e documento existirem num lugar só. O worker `holds` apaga as chaves vencidas. O `409` `KUMI-0006`, que tinha três sentidos, fica só para concorrência; valor único já usado é `KURA-0025` e leitura atrás de `min_version` é `KURA-0026`.
 
@@ -159,8 +160,8 @@ Nada disso quebra cliente que decida pelo `code`, que é o que o contrato promet
 
 ## Para depois
 
-- **KUM-126 (isolamento):** o `kumi-hashira-client` segue no Kura. O que facilita: a API não lê mais o tenant por conta própria; ele chega só pelo `tenancy.Resolver` que o `bootstrap` passa ao router (`APIRouterConfig.Resolver`), e os handlers não sabem de onde ele veio. Trocar o Hashira por outra origem, ou mudar o isolamento, é trocar o resolver e os stores, sem tocar no contrato nem nos handlers.
-- A regra "`at` no futuro" das leituras está no texto do parâmetro, mas não era aplicada nem antes. Fica para um card do lado de leitura.
+- **KUM-126 (isolamento), feito no `21`:** o `kumi-hashira-client` seguia no Kura. O que facilita: a API não lê mais o tenant por conta própria; ele chega só pelo `tenancy.Resolver` que o `bootstrap` passa ao router (`APIRouterConfig.Resolver`), e os handlers não sabem de onde ele veio. Trocar o Hashira por outra origem, ou mudar o isolamento, é trocar o resolver e os stores, sem tocar no contrato nem nos handlers.
+- A regra "`at` no futuro" das leituras: está no contrato (`400` `KUMI-0001`), mas o código ainda não a aplica.
 - Erros de `limit` e `cursor` vindos de `page.ParseRequest` ainda usam o nome da lib de página, sem o local `query.`.
 - O deploy do Kura passa a precisar do segredo da licença montado (`LICENSE_FILE`), como o Nagare.
 - O chart do Kura precisa definir `AUTH_DPOP_ORIGINS` com a origem pública da borda; sem ela, se a borda reescrever o `Host`, toda prova DPoP é recusada.

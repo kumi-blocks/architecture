@@ -306,7 +306,7 @@ No Mamori, `service:kura` só toca contextos `kura:<ledger>`, e nenhum app escre
 
 **O que muda no ADR 42:**
 
-- `own` aceita `service:<nome>`, mas só por uma conexão. A regra 2, que hoje o recusa, muda na `kumi-auth`. Quem lê os contratos (Kagi e Mado) recebe a versão nova antes de o Mamori declarar `service:kura`, ou não sobe. O serviço continua sem poder escolher o tenant.
+- `own` aceita `service:<nome>`, mas só por uma conexão. A regra 2 mudou na `kumi-auth` com a entrega 3.1, que também recusa `grants` e `fresh_mfa` num escopo que aceita serviço. Quem lê os contratos (Kagi e Mado) recebe a versão nova antes de o Mamori declarar `service:kura`, ou não sobe. O serviço continua sem poder escolher o tenant.
 - A conciliação dos serviços na subida do Kagi **não** dá esses escopos ao app do serviço. E a conexão tem um id próprio, `kura-connection`: no BYOC, o tenant da plataforma é o do cliente, e os dois apps teriam o mesmo nome.
 - A regra do dono ganha uma ressalva: um serviço só age por um tenant pela conexão que o cliente criou, num escopo que não lê dado, visível e revogável.
 
@@ -366,7 +366,7 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 
 | Entrega | Onde | O que muda | Pronto quando |
 |---|---|---|---|
-| 3.1 | libs | `serviceclient` (seção 7), `own` com `service:<nome>` e o balde por serviço | Os testes do Kanri passam sem mudança nele. Um Kagi lento não atrasa quem tem token válido |
+| 3.1 (feita) | libs | `serviceclient` (seção 7), `own` com `service:<nome>` e o balde por serviço | Os testes do Kanri passam sem mudança nele. Um Kagi lento não atrasa quem tem token válido |
 | 3.2 | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
 | 3.3 | mado | Criar e apagar a conexão, com o aviso | Quem apaga vê os ledgers afetados |
 | 3.4 | mamori | Aceitar o Kura | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app |

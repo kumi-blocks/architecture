@@ -1,10 +1,10 @@
 # 16. Segurança do token: rotação, audiência por recurso, DPoP e MFA nos escopos de dinheiro
 
-- **Status:** Proposto em 2026-12-17 (KUM-121), para revisão do orquestrador
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-17, KUM-121). Implementado no Kagi, na `kumi-auth` e nos produtos; o que falta está em "Pendências"
 - **Data:** 2026-12-17
 - **Depende de:** `02`, `03` (D5, D7, D8, D10, D11), `05` (itens 7, 8 e 9), `06` (o Kagi é o fork), `14` (`/v1/keys`)
 - **Código:** `kumi-blocks/kagi` e `kumi-blocks/libs/kumi-auth`, branch `kum-121-token-security`
-- **Ajustado por:** `40` (`auth_time` mantido no refresh e MFA recente).
+- **Ajustado por:** `40` (`auth_time` mantido no refresh e MFA recente) e `32`, mudança de 2026-12-18 (o tenant pode desligar o segundo fator; ver a nota em D4).
 - **Emenda (2026-12-22, ADR 42):** `AUTH_DPOP_ORIGINS` lista todas as origens por onde o serviço é chamado, e não só as públicas. O Mado assina a prova para o endereço que ele chama, então a lista leva também o de `MADO_UPSTREAM_<SERVIÇO>_URL` quando ele é interno. Vale para o Kura, o Nagare, o Kiroku, o Kanri e a `/v1` do Kagi. O Kanri só tem a interna.
 
 ## Contexto
@@ -84,6 +84,8 @@ O `03` decidiu DPoP nos escopos de dinheiro, nas duas pontas, e a `aud` restrita
 **Atacando:** "sem nonce, quem tem acesso momentâneo à chave do cliente gera provas para o futuro". Só por 60 s, para um método e uma URL, e com a chave do cliente na mão o atacante já assina provas novas de qualquer jeito. O nonce entra (sem estado, HMAC) se um cliente exigir FAPI 2.0. "E o `iat` de 60 s com relógio torto?" A folga do token é de 30 s e o NTP é requisito (`03`, D11); um cliente com relógio desviado recebe 401 claro (`invalid_dpop_proof`). "Por que aceitar só ES256 na prova?" A lista curta fecha confusão de algoritmo e o SDK gera ES256; RSA não traz nada aqui.
 
 ### D4. MFA nos escopos de dinheiro
+
+> **Ajuste do `32` (2026-12-18):** o segundo fator é o padrão, e o `tenant-admin` pode desligá-lo para as pessoas do tenant. O Kagi assina essa escolha no token (`kumi_mfa: optional`), e só com ela a `kumi-auth` aceita dinheiro de uma pessoa sem `mfa` no `amr`. A falta do `amr` sozinha não basta. O tenant da plataforma não pode desligar, `fresh_mfa` não é dispensado (ADR 40) e o DPoP é obrigatório em qualquer caso.
 
 **Escolhido:**
 
@@ -171,10 +173,10 @@ A ligação nos produtos fica para depois do KUM-53/119, que mexe na mesma monta
 1. Rotação de emergência (tirar o `kid` comprometido na hora), do `03` D7 e do `14`.
 2. Rotação manual do anel do id token pela `/v1` (hoje só pelo intervalo ou pelo arquivo no provedor local).
 3. Nonce DPoP sem estado, se um cliente exigir FAPI 2.0.
-4. Confiar no MFA do IdP do cliente por provedor, se um cliente pedir.
-5. Exigir MFA recente (`auth_time`) para dinheiro, além de MFA na sessão de até 8 h.
-6. Ligação nos produtos (seção acima) e no SDK.
-7. Teste das telas no navegador, que depende do BFF do console.
-8. `authtest` do `kumi-testkit` sem suporte a `cnf`, para os testes dos produtos gerarem token vinculado.
+4. ~~Confiar no MFA do IdP do cliente por provedor.~~ Decidido no `34`: vale sempre o TOTP do Kagi.
+5. Exigir MFA recente (`auth_time`) para dinheiro, além de MFA na sessão de até 8 h. O `40` criou a marca `fresh_mfa` para contrato, planos e licenças; o dinheiro continua com o MFA da sessão.
+6. O SDK, que ainda não existe. A ligação nos produtos está feita.
+7. ~~Teste das telas no navegador.~~ Feito no e2e do Mado.
+8. ~~`authtest` do `kumi-testkit` sem suporte a `cnf`.~~ Feito (`SetBoundToken`).
 9. Contar o WebAuthn como segundo fator (`hwk`/`mfa`), se o console passar a oferecê-lo.
-10. Conferir se as rotas `/api/mfa/setup/*` do upstream checam que `owner`/`name` são do usuário da sessão (não investigado nesta rodada).
+10. ~~Conferir as rotas `/api/mfa/setup/*` do upstream.~~ Elas não são mais servidas (ADR 30).

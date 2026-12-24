@@ -88,7 +88,7 @@ provisioning ──► active ◄──► suspended
 | `suspended` | operação (`payment`, `fraud`, `request`) | 401 `KUMI-0013` | organização desativada (`05` item 10) |
 | `closed` | encerramento do contrato | 401 `KUMI-0013` | organização desativada, apps apagados |
 
-- `closed` é final. O registro mantém o tenant como `closed` até os dados serem apagados (LGPD, por `tid`, `07`), **90 dias** depois do encerramento, com exportação disponível ao cliente nesse prazo (U4). Depois disso o Kanri publica a remoção (tombstone) e o tenant some do registro.
+- `closed` é final. O registro mantém o tenant como `closed` até os dados serem apagados (LGPD, por `tid`, `07`), **90 dias** depois do encerramento, com exportação disponível ao cliente nesse prazo (U4). Depois disso o Kanri publica a remoção (tombstone) e o tenant some do registro. **Situação (2026-12-24):** o tombstone existe, mas nenhum produto apaga os dados do tenant ainda. Como apagar fica para um ADR próprio.
 - `usage_blocked` **não** é estado do tenant. É por produto, dentro de `active` (`04`).
 - Com o RLS (`07`), um tenant novo não exige nada nos produtos. A saga do ADR-0012 sai. O único passo externo da criação é a organização no Kagi.
 - Instalação dedicada e célula não são estados nem modos. A dedicada é o artefato do BYOC (`07`). Célula fica fora da v1; se vier, entra como campo aditivo do registro.
@@ -408,7 +408,7 @@ O `08-eventos-e-streaming.md` (Proposto) foi lido antes de fechar este documento
 
 - Trocam o `buildResolver`/`layeredResolver`/`addTenantWatcher` pelo registro novo, com `TENANCY_FEED=kafka|file`. O `/readyz` passa a esperar a carga do registro.
 - Perdem a credencial M2M para falar com o Hashira e o pacote `provision` (a saga), quando o RLS do `07` entrar.
-- Aplicam `usage_blocked` (403 `KUMI-0016`) e `resource_limits` do registro (`04`).
+- Aplicam `usage_blocked` (403 `KUMI-0016`) e `resource_limits` do registro (`04`). **Situação (2026-12-24):** nenhum produto aplica `resource_limits` ainda, e nada põe `usage_blocked` em `true`.
 - O Nagare usa o produto `nagare` do registro.
 
 ### Kanri (novo, `kumi-blocks/kiban/`)

@@ -27,7 +27,7 @@ O que o desenho já decidiu e este ADR só registra:
 | Retenção | mudanças e negações: 13 meses no Postgres e 5 anos em arquivo; leituras com sucesso: 90 dias, sem arquivo; configurável por tenant |
 | Comercial | incluído com qualquer produto; no SaaS, o cliente liga e desliga (ADR 41); no BYOC opcional |
 | Trilha na infra do cliente (SaaS) | `kiroku.entry.v1` pelo Nagare, ou pull da API |
-| `audit_log` do Kagi e do Kanri | passo 1 fato no outbox, passo 2 o console lê do Kiroku, passo 3 a tabela sai |
+| `audit_log` do Kagi e do Kanri | passo 1 fato no outbox, passo 2 o console lê do Kiroku. A tabela do Kanri saiu; a do Kagi fica (ADR 41, seção 6) |
 
 O que o desenho não cobriu e precisou de decisão está nas seções abaixo, cada uma com as opções e o ataque à escolha.
 
@@ -175,6 +175,8 @@ Tipo `kiroku.entry.recorded.v1`, fato de domínio **público**, no tópico `kiro
 
 ### 13. Destino do `audit_log` do Kagi e do Kanri
 
+> **Ajuste do `41` (seção 6):** o passo 3 do Kagi não acontece. O `audit_log` e o `GET /v1/audit` ficam, porque o cliente pode desligar o Kiroku e ainda precisa ver quem mexeu no acesso.
+
 - **Kanri:** passos 1 e 3 juntos. Nada lê o `audit_log` do Kanri (não há rota), então a tabela sai na mesma mudança em que o fato passa a ser publicado. Cada ação de operador sobre um tenant vira um fato `kanri.audit.recorded.v1` com `tenant_id` do tenant alvo e o bloco `operator` (papel `kumi_operator`, `sub`, motivo, MFA e, no encerramento, quem aprovou); o nome do claim `name` vai em `actor_label` (ADR 27). Ação sem tenant alvo (planos) vai para a trilha do tenant de plataforma.
 - **Kagi:** passos 1 e 2 agora. O fato sai na mesma transação do `INSERT` no `audit_log` (ou na transação própria da falha); `GET /v1/audit` responde com `Deprecation: true` e `Link: </kiroku/v1/entries?source=kagi>; rel="successor-version"`. O passo 3 (migração que remove a tabela, o trigger, a rota) fica para quando a tela Auditoria do Mado ler do Kiroku: até lá o console ainda pode ler a rota antiga.
 
@@ -202,7 +204,5 @@ O mesmo binário com `TENANCY_FEED=file`, um tenant, sem Kanri, sem Nagare e com
 
 ## Para depois
 
-- Passo 3 do Kagi: remover `audit_log`, trigger e `GET /v1/audit` quando o Mado ler do Kiroku.
 - Total de controle do `daily_close` (contagem de eventos por tenant e dia, conferida pelo Kiroku): muda o payload do fechamento do Kura e o ADR 04; card próprio.
-- Tela Auditoria no Mado (BFF com o token do usuário).
 - Entrada de eventos de sistemas do cliente (decidido: fora por enquanto).

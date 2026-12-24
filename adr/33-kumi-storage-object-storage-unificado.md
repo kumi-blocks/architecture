@@ -266,4 +266,4 @@ As fases 2 e 3 são independentes entre si e podem andar em paralelo depois da 1
 3. **S3 da nuvem da Kumi:** usamos o S3 gerenciado (AWS) em produção, não um S3 self-hosted. MinIO fica só no ambiente local e nos testes. Isso abre uma exceção à regra de só infra self-hosted, para o object storage.
 4. **Azure e GCS:** os dois entram já, logo depois da fase 1, com Azurite e fake-gcs-server nos testes.
 
-> Nota (2026-12-18): o Kagi apaga os arquivos `<tid>/logo/` de um tenant encerrado depois de `KAGI_TENANT_PURGE_AFTER` (90 dias), com `tenant.purged` na trilha, e reporta o bucket de marca como degradado (aviso no log e o gauge `kagi.branding_bucket.up`) sem derrubar o `/readyz`.
+> Nota (2026-12-18): o Kagi apaga os arquivos `<tid>/logo/` de um tenant encerrado depois de `KAGI_TENANT_PURGE_AFTER` (90 dias), com `tenant.purged` na trilha, e reporta o bucket de marca como degradado (aviso no log e o gauge `kagi.branding_bucket.up`) sem derrubar o `/readyz`. É o único expurgo por tenant que existe: o dos dados nos produtos fica para um ADR próprio.

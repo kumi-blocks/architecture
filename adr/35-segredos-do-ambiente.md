@@ -1,6 +1,8 @@
 # 35: Segredos de um ambiente da Kumi, gerados no cluster no dev e vindos da nuvem do cliente no BYOC
 
-- **Status:** Proposto em 2026-12-18 (KUM-129, fase 3)
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3). A decisão vale para os dois casos, mas só o dev e o local estão implementados
+- **Implementado (2026-12-24):** o chart `kumi-secrets`, usado pelo dev e pelo local.
+- **Não implementado nem testado:** o BYOC. Não há Terraform de exemplo, nenhuma instalação usou o gerenciador de segredos de uma nuvem, e quatro serviços não têm a fábrica `aws` (ver Consequências).
 - **Data:** 2026-12-18
 - **Base:** ADR 00 (só infra self-hosted), 09 seção 5 (BYOC sem plano de controle), 22 (pacote da licença), 33 (buckets e credencial por serviço); a porta `kumi-keys` (`local`, `vault`, `aws`); o que cada serviço lê, no branch `kum-129-mado`; o stack local em `.run/stack`
 - **Ajustado por:** `42` seção 3 (um serviço prova quem é com chave própria, no lugar de segredo partilhado)
@@ -12,13 +14,13 @@
 
 | Segredo | Quem usa | Forma |
 |---|---|---|
-| Senha de cada role do Postgres (dono, app, jobs, e o `kagi_engine`) | os seis serviços e o `kumi-provision` | texto; entra na URL, então só hexadecimal |
+| Senha de cada role do Postgres (dono, app, jobs, e o `kagi_engine`) | os sete serviços e o `kumi-provision` | texto; entra na URL, então só hexadecimal |
 | Superusuário do Postgres | CloudNativePG e o `kumi-provision` | `kubernetes.io/basic-auth` |
 | Senha dos dois operadores da configuração | Kagi (`KAGI_BOOTSTRAP_ADMIN_PASSWORD`, `KAGI_BOOTSTRAP_SECOND_OPERATOR_PASSWORD`) | texto |
 | Anéis de assinatura `kumi-access`, `kumi-access-id-token`, `mado-client`, `kanri-client`, `kiroku-checkpoint` | Kagi, Mado, Kanri, Kiroku | EC P-256 em PKCS#8 PEM |
 | Chaves de cifra `kagi-cipher`, `mado-sessions`, `nagare-webhook-secrets` | Kagi, Mado, Nagare | 32 bytes em base64 |
 | Credencial de object storage por serviço | Kagi, Kiroku | par de chaves S3 (só onde não há identidade de workload) |
-| Licença e `tenants.json` | Kura, Nagare | não é segredo (ADR 22) |
+| Licença e `tenants.json` | Kura, Mamori, Nagare | não é segredo (ADR 22) |
 
 ### O que havia
 
@@ -72,10 +74,10 @@ Ao recriar o cluster, os segredos e o Postgres morrem juntos e nascem juntos, en
 - O `kumi-gitops` perde o Vault, o ESO, o unsealer, os 25 `ExternalSecret` e o `bootstrap/` de passos manuais.
 - `environments/<env>/kumi-secrets.yaml` é a lista de todo segredo do ambiente.
 - Com o provedor `local`, o Kagi não rotaciona as chaves de acesso: o worker de rotação registra erro. Rotação exige `vault` ou `aws` (ver as perguntas).
-- O Nagare e o Kiroku não têm a fábrica `aws` do `kumi-keys`: no BYOC na AWS, hoje só o `vault` serve para eles. É mudança de código nos serviços.
+- Só o Kagi tem a fábrica `aws` do `kumi-keys`. O Kanri, o Mado, o Nagare e o Kiroku não têm: na AWS, hoje só o `vault` serve para eles. O Kura entra na lista quando ganhar chave própria (ADR 43, entrega 3.5). É mudança de código nos serviços.
 
 ## Perguntas abertas (só o dono decide)
 
 1. **Licença do dev:** commitar o `license.jwt` do dev no `kumi-gitops` público (recomendado; a ADR 22 diz que a licença é pública e o `deployment_id` a prende ao dev), ou guardá-la fora do git, o que vira um passo manual a cada ambiente novo.
 2. **Rotação no dev:** aceitar que o dev não rotaciona as chaves do Kagi (recomendado agora), ou subir um OpenBao com Transit só para isso.
-3. **Fábrica `aws` do `kumi-keys` no Nagare e no Kiroku:** adicionar (recomendado, para o BYOC na AWS sem Vault).
+3. **Fábrica `aws` do `kumi-keys` no Kanri, no Mado, no Nagare e no Kiroku:** adicionar (recomendado, para o BYOC na AWS sem Vault).
