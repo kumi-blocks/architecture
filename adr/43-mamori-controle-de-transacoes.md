@@ -367,9 +367,9 @@ As fases 1 e 2 já são vendáveis para quem tem outro ledger, e entregam o que 
 | Entrega | Onde | O que muda | Pronto quando |
 |---|---|---|---|
 | 3.1 (feita) | libs | `serviceclient` (seção 7), `own` com `service:<nome>` e o balde por serviço | Os testes do Kanri passam sem mudança nele. Um Kagi lento não atrasa quem tem token válido |
-| 3.2 | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
+| 3.2 (feita) | kagi | O tipo conexão, `kagi:connections:write`, e a conexão fora da lista de IPs | Sem conexão, nenhum token. Apagar derruba o token em uso |
 | 3.3 | mado | Criar e apagar a conexão, com o aviso | Quem apaga vê os ledgers afetados |
-| 3.4 | mamori | Aceitar o Kura | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app |
+| 3.4 | mamori | Aceitar o Kura, com o motivo de cada operação em `x-kumi-service` (ADR 42, seção 3) | Só `service:kura` escreve em `kura:<ledger>`, e nenhum app. O Kura só lê o resultado da decisão que ele criou |
 | 3.5 | kura | A chave própria e o JWKS, `PUT /v1/ledgers/{id}/control` com `off` e `observe`, e a fila dos acertos | Com o Mamori fora, a latência é a de hoje. p50, p95 e p99 do lançamento medidos antes e depois |
 | 3.6 | kura | `enforce`: transação, depois agendada, depois hold com destino. Suspensão e disjuntor | O prazo de 250 ms foi medido em ambiente dedicado, e as verificações da seção 5 passam |
 

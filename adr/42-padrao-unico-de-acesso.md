@@ -5,7 +5,7 @@
 - **Base:** ADR 02 (dono de cada validação), 03 (D8), 08 seção 8, 09, 16 (DPoP e MFA), 26, 29, 32 (escopos declarados no contrato), 35, 40 (marcas impostas pela API) e 41
 - **Ajusta:** `03` D8 (as exceções passam a sair do contrato), `23` seção 4 (o que o registro de acesso leva, e o destino do que não pode ser gravado), `29` ponto B (até quando vale o onboarding, o convite e o contato de recuperação), `32` seções 2.1 (a marca `platform_only` dá lugar a `callers`) e 2.5 (a regra contra escalada cresce), `35` (chave própria no lugar de segredo partilhado entre serviços), `41` seção 7 (a checagem do app do Kanri vira regra comum)
 - **Ajustado por:** `43` seção 7 (um escopo `own` pode aceitar um serviço, só pela conexão que o cliente criou).
-- **Emenda (2026-12-24, ADR 43):** as seções 1, 3 e 4 já trazem a conexão. A `kumi-auth` aceita a declaração desde a entrega 3.1 do `43`. Faltam a conexão no Kagi (3.2), a tela no Mado (3.3) e o Mamori declarar `service:kura` (3.4). Até lá, nenhum escopo `own` nomeia um serviço.
+- **Emenda (2026-12-24, ADR 43):** as seções 1, 3 e 4 já trazem a conexão. A `kumi-auth` aceita a declaração desde a entrega 3.1 do `43`, e a conexão existe no Kagi desde a 3.2. Faltam a tela no Mado (3.3) e o Mamori declarar `service:kura` (3.4). Até lá, nenhum escopo `own` nomeia um serviço.
 
 ## Contexto
 
@@ -91,7 +91,15 @@ Claim novo `kumi_caller`: `person`, `operator`, `app` ou `service:<nome>`, calcu
 
 A `kumi-auth` confere a declaração do escopo, mas não sabe o que é uma conexão. Quem garante que sem conexão não há token é o Kagi, na emissão.
 
-**Um escopo `own` que aceita serviço não pode dar leitura de dado do cliente.** Hoje isso é regra de revisão do contrato, ainda não verificada em código: a `kumi-auth` só recusa `grants` e `fresh_mfa`, e um escopo de leitura com `service:<nome>` passaria.
+**Um escopo `own` que aceita serviço não pode dar leitura de dado do cliente.** Cada operação de um escopo assim diz em `x-kumi-service` por que a resposta não dá dado do cliente ao serviço, e nenhuma é `x-kumi-audit: sensitive`. A `kumi-auth` recusa o contrato sem o motivo.
+
+| Opção | Contra | Veredito |
+|---|---|---|
+| A. Recusar todo `GET` e toda operação `sensitive` | Proíbe `GET /decisions/{id}/outcome`, de que o Kura precisa (ADR 43). Um `POST` que devolve dado passa | Rejeitada |
+| B. Pedir o motivo só no `GET` | O `POST` continua sem controle | Rejeitada |
+| **C. Pedir o motivo em toda operação do escopo** | Uma linha a mais em cada operação, hoje cinco, no Mamori | **Escolhida** |
+
+Uma rota nova não chega ao serviço sem alguém escrever o motivo. **O limite:** a `kumi-auth` confere que o motivo existe, não que é verdade. A revisão do contrato continua necessária, e cada motivo precisa de um teste no produto que prove o que ele diz.
 
 **Apps administrativos de uso geral não fazem parte do padrão.** Todo app tem dono: ou uma pessoa do tenant o criou, com os escopos que escolheu, ou é de um serviço, com chave própria. A conexão junta os dois: o cliente a cria, e a chave é do serviço. Os dois primeiros operadores da instalação vêm da configuração (`KAGI_BOOTSTRAP_ADMIN_*` e `KAGI_BOOTSTRAP_SECOND_OPERATOR_*`).
 
@@ -104,7 +112,7 @@ O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fo
 | # | Regra | O que garante |
 |---|---|---|
 | 1 | Todo escopo tem `callers` e `tenant`, com palavras conhecidas | Nenhuma rota fica sem regra |
-| 2 | `own` só aceita `person`, `app` e `service:<nome>`. Com serviço, o escopo não pode ter `grants` nem `fresh_mfa`. A rota não tem `tenant_id` em caminho, query ou corpo | O tenant vem sempre do token, e um serviço nunca dá acesso a um cliente |
+| 2 | `own` só aceita `person`, `app` e `service:<nome>`. Com serviço, o escopo não pode ter `grants` nem `fresh_mfa`, e cada operação diz em `x-kumi-service` por que não dá dado do cliente. A rota não tem `tenant_id` em caminho, query ou corpo | O tenant vem sempre do token, e um serviço nunca dá acesso a um cliente |
 | 3 | `customers` só aceita `operator` e `service:*` | Um cliente só age sobre si |
 | 4 | `customers` nunca tem `grants: credential`, e a resposta não tem campo de senha, segredo ou link | **A Kumi não recebe um meio de entrar no cliente** |
 | 5 | `installation` só aceita `operator` | O que é da instalação passa por uma pessoa |
@@ -121,7 +129,7 @@ O token de ServiceAccount do Kubernetes também serviria como prova. Ficou de fo
 
 O suporte que o ADR 32 quis continua com `kagi:users:status`, dentro da regra 9.
 
-Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviço da Kumi obtém, pela API, acesso a dado de cliente, nem direto nem criando uma credencial.** O dado só é lido com token do próprio tenant (RLS pelo `tid`), nenhuma rota emite token de outro tenant, e nenhuma rota de operador entrega credencial. A ressalva é a conexão: um serviço age por um tenant só pela que o cliente criou, num escopo que não lê dado, visível e revogável (ADR 43). Que o escopo não lê dado ainda depende da revisão do contrato (seção 3). Os limites estão nas seções 5 e 8.
+Com o padrão completo, vale a regra do dono: **nenhum operador e nenhum serviço da Kumi obtém, pela API, acesso a dado de cliente, nem direto nem criando uma credencial.** O dado só é lido com token do próprio tenant (RLS pelo `tid`), nenhuma rota emite token de outro tenant, e nenhuma rota de operador entrega credencial. A ressalva é a conexão: um serviço age por um tenant só pela que o cliente criou, num escopo que não lê dado, visível e revogável (ADR 43). Que o escopo não lê dado está escrito em cada operação dele, e conferir isso é da revisão do contrato (seção 3). Os limites estão nas seções 5 e 8.
 
 ### 5. O primeiro admin, e o admin perdido
 
@@ -249,8 +257,8 @@ Cada fase funciona sozinha. Tamanhos: S, M, L.
 
 **O que continua aberto:**
 
-- **A conexão** (seção 3): entregas 3.2 a 3.4 do ADR 43.
-- **A verificação em código** de que um escopo `own` com `service:<nome>` não lê dado do cliente (seção 3). Deve existir antes de o Mamori declarar `service:kura`.
+- **A conexão** (seção 3): entregas 3.3 e 3.4 do ADR 43.
+- **Os motivos e os testes do Mamori** (seção 3): um `x-kumi-service` em cada operação de `mamori:decisions:write`, com um teste que prove cada um. Entram com a declaração de `service:kura` (3.4).
 - **Autenticação da mensageria e da telemetria** (seção 8 e decisão 5), antes do primeiro cliente em produção.
 - **Os dois operadores reais** da produção, na configuração da instalação.
 - **O status `access-review` como obrigatório** na `develop` do `kumi-api-docs`. O status já aparece no PR; torná-lo obrigatório é uma regra do repositório, pronta em `tools/scripts/protect-branches.sh` com `ACCESS_REVIEW=1`. Ela também encerra o push direto nessa branch.
