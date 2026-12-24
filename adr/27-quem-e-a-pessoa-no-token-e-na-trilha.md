@@ -293,14 +293,14 @@ Fica como **degradação**, não como solução: só funciona para quem tem `kag
 
 - **O que vai para a trilha:** só o nome de exibição; o e-mail não vai.
 - **E-mail no console:** não é necessário agora; o fork do Kagi não muda para isso, só o `name` entra nos tokens do console.
-- **Nome do operador da Kumi:** sai dos `details` assinados e vai para o label apagável. A ADR 23 é ajustada junto.
+- **Nome do operador da Kumi:** sai dos `details` assinados e vai para o label apagável. A ADR 23 é ajustada junto. Substituída em 2026-12-24: na trilha de um cliente, o nome não aparece (última parte deste ADR).
 - **Fases:** a parte A e o preenchimento de `actor_label` pelos produtores entram na fase 1; a projeção de diretório no Kiroku entra na fase 3.
 - **Renomear e apagar pessoa no Kagi:** ficam como dependência em card próprio; sem eles a eliminação de titular não fecha de ponta a ponta.
 - **Ator `app`:** o label é o nome do app.
 
 ## Projeção de diretório: o que mudou ao implementar (2026-12-24)
 
-O contrato está no `actorfact`, da `kumi-events`, com casos em `conformance/actor.yaml`, e o Kiroku já o consome. Falta o Kagi publicar.
+O contrato está no `actorfact`, da `kumi-events`, com casos em `conformance/actor.yaml`, e o Kiroku já o consome.
 
 | Ponto | Texto original | Como ficou | Por quê |
 |---|---|---|---|
@@ -320,4 +320,32 @@ Alternativas recusadas para a trilha desligada: reler o tópico quando o cliente
 - O `data_hash` da entrada é o SHA-256 do fato como chegou, com o nome. Não revela o nome, mas permite confirmar um palpite a quem tiver todos os outros campos do fato.
 - O que já saiu com nome: exportações prontas (7 dias no bucket), `kiroku.entry.v1` (até 7 dias no outbox e 7 no tópico), os fatos de auditoria (7 dias no tópico, 30 na DLQ) e as cópias do cliente.
 
-**Pendência: o nome do operador da Kumi na trilha de um cliente.** O fato do Kanri e o do Kagi levam esse nome, e o esquecimento dele sai no tenant da plataforma, que pelo RLS não alcança os outros. Recomendação: o Kanri e o Kagi deixam de mandar o nome quando a trilha é de um cliente, e o console escreve "Operador da Kumi" a partir de `details.operator.role`, com o id. A trilha da plataforma continua com o nome. Não contraria o ADR 41, que pede que o cliente veja o ato, não quem o fez. Muda a resposta de 2026-12-18 sobre o nome do operador, então depende do dono do produto.
+## O operador da Kumi na trilha de um cliente (2026-12-24)
+
+Decisão do dono do produto, que substitui a resposta de 2026-12-18: **o cliente vê "Operador da Kumi" e o id, nunca o nome.** O nome gravado na trilha de um cliente não tinha como ser esquecido: o esquecimento sai no tenant da plataforma, e o RLS não alcança os outros. O ADR 41 pede que o cliente veja o ato, e o id basta para ele citar o caso à Kumi.
+
+| Onde | Como ficou |
+|---|---|
+| Kanri e Kagi | Não mandam `actor_label` quando um operador age sobre um cliente. Na trilha da plataforma, o nome continua |
+| Kiroku | Ignora o nome de todo fato com o bloco `operator`, mesmo que o produtor o mande. Protege contra fato atrasado, DLQ e produtor antigo |
+| Trilha da plataforma | O nome vem do diretório (`kagi.actor.v1`), como o de qualquer pessoa, então pode ser esquecido |
+| Nomes já gravados | A migração `00006` do Kiroku os apaga de `actor_labels`. As entradas e o hash não mudam |
+| Mado | Escreve "Kumi operator" e o id a partir de `details.operator.role`, e não procura a pessoa no Kagi |
+| Exportação e `kiroku.entry.v1` | Levam o id e `details.operator.role`, sem nome |
+
+A regra fica no Kiroku, e não só nos produtores, porque é ele que guarda o nome. Alternativa recusada: mandar o esquecimento do operador para cada tenant em que ele agiu. Exigiria saber em quais tenants ele agiu e deixaria o nome visível até lá.
+
+**O que não é alcançado:** exportações prontas e eventos já entregues antes da mudança, pelos mesmos prazos da seção anterior, e as entradas de antes da fase 1 com `details.operator.name`, que não existem em produção.
+
+## O Kagi publica os nomes (2026-12-24)
+
+| Ponto | Como ficou | Por quê |
+|---|---|---|
+| O que já foi publicado | Tabela `actor_names` no schema do Kagi, uma linha por ator, com o nome ou a marca de esquecido | Diz o que falta publicar sem ler o Kafka, e guarda as chaves que a remoção do tenant precisa marcar com tombstone (ADR 44) |
+| Transação | O nome entra no outbox na transação do registro de auditoria, não na do motor de identidade, que é outra | O motor grava fora do `UnitOfWork`. O worker `actor-names` publica o que faltar se o processo cair entre as duas |
+| Carga inicial | O mesmo worker: até 200 nomes a cada 5 segundos, uma passada por hora depois de terminar | Não cria rajada na subida, e reiniciar não publica de novo |
+| Nome em branco ou igual ao e-mail | Não é publicado | O label nunca é o e-mail |
+| Esquecimento | Só quando a pessoa é apagada: convite ou cadastro cancelado. Sumir do motor não basta | O esquecimento é definitivo, e uma leitura incompleta apagaria nomes válidos |
+| Apps | Têm nome e nunca são esquecidos | Não são dado pessoal, e a trilha continua precisando do nome depois que o app é apagado |
+
+**Falta:** renomear e apagar uma pessoa a pedido dela (rotas do Kagi, em card próprio) e o envio dos tombstones na remoção do tenant (ADR 44, entrega 3).

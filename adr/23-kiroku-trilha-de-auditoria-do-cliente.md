@@ -4,7 +4,7 @@
 - **Data:** 2026-12-17
 - **Base:** o artifact "Kumi: auditoria geral (proposta de arquitetura)" e a tabela de decisões dele. ADRs 02, 04, 07, 08, 10, 13, 15, 16, 21 e 22.
 - **Ajusta:** `08` seção 1 (uma quarta classe de mensagem, `audit`), `08` seção 9 (o caminho do acesso), `10` (marca `x-kumi-audit` na operação).
-- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas); `42` (o que o registro de acesso leva, e a DLQ do que não pode ser gravado, seção 4).
+- **Ajustado por:** `27` (o nome do operador sai dos `details` assinados e da trilha do cliente; o label é o nome de exibição, com fontes e precedência); `41` (o cliente liga e desliga o Kiroku, que começa desligado em tenant novo; o `audit_log` do Kagi fica; atos de operador em duas trilhas); `42` (o que o registro de acesso leva, e a DLQ do que não pode ser gravado, seção 4).
 - **Número:** o artifact chamava este ADR de 17. O 17 nunca foi usado, mas os ADRs seguintes já foram escritos depois dele; o número é o próximo livre depois do 22.
 - **Emenda (2026-12-22, ADR 42):** o `client.ip` do registro de acesso e o `client_ip` do fato de auditoria são o mesmo valor, lido pela `kumi-auth` atrás dos proxies de `AUTH_TRUSTED_PROXIES` (ADR 01). O serviço o pega de `auth.ReadClientIP`. No login do console, o IP continua vindo da asserção do Mado (ADR 30).
 
@@ -23,7 +23,7 @@ O que o desenho já decidiu e este ADR só registra:
 | Leituras com sucesso | decididas no produto: classe da rota (`x-kumi-audit: sensitive`) × política do tenant (`sensitive`, `all`, `none`) vinda de `kiroku.settings.v1`; padrão `sensitive` |
 | Cadeia | por tenant e por tipo (mudança e acesso), `tenant_seq`, `prev_hash`, `record_hash` |
 | Conteúdo | antes e depois dos campos não pessoais, só o nome dos campos pessoais que mudaram, SHA-256 do payload |
-| Operador da Kumi | na trilha do tenant, com papel, identificador, motivo e MFA no registro assinado; o nome só no label apagável (ADR 27); nunca e-mail nem telefone |
+| Operador da Kumi | na trilha do tenant, com papel, identificador, motivo e MFA no registro assinado; sem o nome, que só a trilha da plataforma mostra (ADR 27); nunca e-mail nem telefone |
 | Retenção | mudanças e negações: 13 meses no Postgres e 5 anos em arquivo; leituras com sucesso: 90 dias, sem arquivo; configurável por tenant |
 | Comercial | incluído com qualquer produto; no SaaS, o cliente liga e desliga (ADR 41); no BYOC opcional |
 | Trilha na infra do cliente (SaaS) | `kiroku.entry.v1` pelo Nagare, ou pull da API |
@@ -177,7 +177,7 @@ Tipo `kiroku.entry.recorded.v1`, fato de domínio **público**, no tópico `kiro
 
 > **Ajuste do `41` (seção 6):** o passo 3 do Kagi não acontece. O `audit_log` e o `GET /v1/audit` ficam, porque o cliente pode desligar o Kiroku e ainda precisa ver quem mexeu no acesso.
 
-- **Kanri:** passos 1 e 3 juntos. Nada lê o `audit_log` do Kanri (não há rota), então a tabela sai na mesma mudança em que o fato passa a ser publicado. Cada ação de operador sobre um tenant vira um fato `kanri.audit.recorded.v1` com `tenant_id` do tenant alvo e o bloco `operator` (papel `kumi_operator`, `sub`, motivo, MFA e, no encerramento, quem aprovou); o nome do claim `name` vai em `actor_label` (ADR 27). Ação sem tenant alvo (planos) vai para a trilha do tenant de plataforma.
+- **Kanri:** passos 1 e 3 juntos. Nada lê o `audit_log` do Kanri (não há rota), então a tabela sai na mesma mudança em que o fato passa a ser publicado. Cada ação de operador sobre um tenant vira um fato `kanri.audit.recorded.v1` com `tenant_id` do tenant alvo e o bloco `operator` (papel `kumi_operator`, `sub`, motivo, MFA e, no encerramento, quem aprovou); o nome do claim `name` vai em `actor_label` só no fato da trilha da plataforma (ADR 27). Ação sem tenant alvo (planos) vai para a trilha do tenant de plataforma.
 - **Kagi:** passos 1 e 2 agora. O fato sai na mesma transação do `INSERT` no `audit_log` (ou na transação própria da falha); `GET /v1/audit` responde com `Deprecation: true` e `Link: </kiroku/v1/entries?source=kagi>; rel="successor-version"`. O passo 3 (migração que remove a tabela, o trigger, a rota) fica para quando a tela Auditoria do Mado ler do Kiroku: até lá o console ainda pode ler a rota antiga.
 
 ### 14. Sozinho no BYOC
