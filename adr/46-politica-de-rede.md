@@ -22,7 +22,7 @@ A rede não substitui a autenticação: o `01` continua valendo, e a mensageria 
 | Opção | Contra | Veredito |
 |---|---|---|
 | Uma política em cada chart de serviço (o que havia) | O fluxo tem duas pontas em dois charts, e elas divergem: o Kanri já precisava lembrar do Kagi. O Postgres e o Redpanda não têm chart nosso onde pôr a deles. O job de migração roda antes da política do próprio chart | rejeitada, e removida |
-| Service mesh com mTLS | Prova a identidade de cada pod, mas põe um proxy ou agente em cada nó e uma PKI para operar | rejeitada agora; volta se um cliente exigir cifra entre pods |
+| Service mesh com mTLS | Prova a identidade de cada pod, mas põe um proxy ou agente em cada nó e uma PKI para operar | rejeitada. A cifra entre pods vem do TLS no próprio serviço (`47`); a malha volta se um cliente exigir identidade por pod |
 | Política do CNI (Cilium, Calico), com nome de host e L7 | Prende o BYOC a um CNI | rejeitada |
 | **Um chart `kumi-network`, com `NetworkPolicy` padrão e uma linha por fluxo** | Um fluxo novo muda outro chart além do serviço | **escolhida** |
 
@@ -100,4 +100,4 @@ Os dois rodavam como donos das próprias tabelas: uma injeção de SQL poderia a
 - **Fica mais fácil:** responder a um cliente quem fala com quem, com um arquivo e um teste.
 - **Fica mais difícil:** toda integração nova precisa de uma linha em `flows`. O sintoma de esquecê-la é conexão recusada ou tempo esgotado.
 - **Removido:** o bloco `networkPolicy` dos charts de serviço e do `kumi-objectstore`. Nenhum ambiente ligava o dos serviços.
-- **Pendente:** a mensageria autenticada, e o teste num CNI de nuvem.
+- **Pendente:** a mensageria autenticada, decidida no `47` e ainda não feita, e o teste num CNI de nuvem.

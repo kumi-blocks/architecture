@@ -1,6 +1,6 @@
 # 37: Observabilidade de um ambiente da Kumi: OTLP para um Collector, e o LGTM num pod só no dev
 
-- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3) e implementado no Collector e no chart `kumi-lgtm`. Pendente: painéis e alertas da Kumi, a autenticação da telemetria (`42`, seção 8) e as perguntas do fim
+- **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3) e implementado no Collector e no chart `kumi-lgtm`. Pendente: painéis e alertas da Kumi, a autenticação da telemetria (decidida pelo `47`: TLS e um token por serviço) e as perguntas do fim
 - **Data:** 2026-12-18
 - **Base:** ADR 00 (só self-hosted), 23 (trilha de acesso do Kiroku pelo Collector), 09 seção 5 (BYOC); a lib `kumi-observability`; `kiroku/deploy/otel-collector/access-pipeline.yaml`; o stack local em `.run/stack`
 - **Substitui:** o Prometheus, o Loki e o Tempo separados que o `kumi-gitops` antigo previa e nunca subiu

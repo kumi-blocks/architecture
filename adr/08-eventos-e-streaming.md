@@ -241,7 +241,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 | `webhooks:events:read` (**novo**) | listar e ler eventos (pull) |
 
   Um escopo `webhooks:*` dá acesso ao `data` de todos os tipos públicos dos produtos contratados. Não há escopo por tipo de evento no começo (escolha E4).
-- **Interno (Redpanda):** um principal SASL por produto, com ACL por prefixo (Kafka multi-tenancy): cada produto só produz em `<produto>.*` e só consome o que o AsyncAPI dele declara. O Nagare só lê tópicos com tipos `public`. Quota por principal no SaaS. No BYOC, a mesma configuração no cluster do cliente.
+- **Interno (Redpanda):** um principal SASL por produto, com ACL por prefixo (Kafka multi-tenancy): cada produto só produz em `<produto>.*` e só consome o que o AsyncAPI dele declara. O Nagare só lê tópicos com tipos `public`. Quota por principal no SaaS. No BYOC, a mesma configuração no cluster do cliente. **Detalhado pelo `47`:** SCRAM-SHA-512 sobre TLS e a tabela de permissões de cada serviço.
 
 ### 9. Medição de uso e auditoria saem dos mesmos eventos?
 
@@ -249,7 +249,7 @@ O ADR-0020 continua valendo no que já existe. Esta seção acrescenta e muda.
 - **Auditoria das mudanças: sim.** Com `actorid` e `actortype` no envelope, um fato de domínio diz o quê, quando, quem e em que trace. Um consumidor de auditoria (grupo próprio, do Kiban no SaaS) grava a trilha imutável. Não há segundo "log de auditoria" escrito pelo produto.
 - **Auditoria de acesso** (leituras, 401, 403, rate limit): **não** sai de eventos. Sai do log estruturado e do trace (`tid`, `sub`, rota, resultado). Publicar evento por leitura custaria o outbox no caminho de leitura.
   - **Atualização (ADR 23):** continua sem evento de domínio. O registro de acesso marcado `kumi.audit=access` vai do Collector ao tópico `kumi.access.v1` (OTLP em JSON) e o Kiroku o grava na trilha do tenant. Quem decide a marca é o middleware da `kumi-auth`, com a classe da rota e a política do tenant.
-- **Dados pessoais:** eventos de titular (`kura.holder.*`) carregam dado pessoal. Ficam 7 dias no tópico e 30 no Nagare. O apagamento por `tid` (`07`) inclui o `events` do Nagare e o `usage_records` não guarda payload.
+- **Dados pessoais:** eventos de titular (`kura.holder.*`) carregam dado pessoal. Ficam 7 dias no tópico. **Não vão para o Nagare:** o catálogo de webhooks dele não tem evento de titular, e o que não está no catálogo não é consumido (corrigido em 2026-12-24; antes dizia 30 dias no Nagare). O apagamento por `tid` (`07`) inclui o `events` do Nagare e o `usage_records` não guarda payload.
 
 ## Ataque ao vencedor
 

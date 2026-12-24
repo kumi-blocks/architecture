@@ -50,5 +50,7 @@ Decisões de arquitetura da Kumi depois do reset. Cada arquivo em `adr/` é um A
 | [44](adr/44-remocao-dos-dados-de-um-tenant-encerrado.md) | Remoção dos dados de um tenant encerrado: o Kanri ordena, cada serviço simula, apaga e confirma, e duas pessoas aprovam |
 | [45](adr/45-backup-e-restauracao-do-postgres.md) | Backup e restauração do Postgres: cópias travadas por 30 dias, perda de até 5 minutos, retorno em até 1 hora, e o que fazer com os eventos |
 | [46](adr/46-politica-de-rede.md) | Política de rede: tudo negado, uma lista só de quem fala com quem e um teste que prova que ela vale |
+| [47](adr/47-cifra-em-transito-e-disco.md) | Cifra em trânsito e no disco: TLS em cada serviço, sem malha, Kafka com senha e permissão por serviço, e disco cifrado conferido na instalação |
+| [48](adr/48-cifra-de-cpf-e-cnpj.md) | CPF e CNPJ cifrados no Kura, com índice cego para achar e não repetir (proposto) |
 
 Os ADRs anteriores ao reset ficam como histórico no workspace antigo e não valem mais onde estes os contrariam.

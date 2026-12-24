@@ -30,7 +30,7 @@
 | **CloudNativePG** | operador da CNCF, um `Cluster` declarativo, backup e PITR para o cliente que não tem Postgres gerenciado; cerca de 100 MiB o operador e 200 MiB uma instância | um operador e suas CRDs a mais | **dev e local**, e opção suportada no BYOC |
 | StatefulSet simples ou chart pronto | o menor | backup, atualização e failover ficam por nossa conta; as imagens Bitnami deixaram de ser livres | rejeitada: seria um segundo caminho, pior, que nunca iria para cliente |
 
-O chart `kumi-postgres` fica só com o `Cluster` (instâncias, imagem, disco, recursos, parâmetros) e o superusuário num Secret do `kumi-secrets` (ADR 35). Os clientes falam com `kumi-pg-rw` com `sslmode=require` (o CloudNativePG serve TLS por padrão).
+O chart `kumi-postgres` fica só com o `Cluster` (instâncias, imagem, disco, recursos, parâmetros) e o superusuário num Secret do `kumi-secrets` (ADR 35). Os clientes falam com `kumi-pg-rw` com `sslmode=require` (o CloudNativePG serve TLS por padrão). **Mudado pelo `47`:** `verify-full` com a CA interna, e o servidor recusa conexão sem TLS.
 
 ## Decisão 2: quem cria roles, bancos e schemas
 
