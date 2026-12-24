@@ -2,7 +2,7 @@
 
 - **Status:** Aceito em 2026-12-24 (proposto em 2026-12-18, KUM-129, fase 3). A decisão vale para os dois casos, mas só o dev e o local estão implementados
 - **Implementado (2026-12-24):** os charts `kumi-postgres` e `kumi-provision`, usados pelo dev e pelo local.
-- **Não testado:** o BYOC. O `kumi-provision` nunca rodou contra um banco gerenciado de nuvem. O Kanri e o Mado ainda usam um role só, dono e aplicação, e as perguntas do fim continuam abertas.
+- **Não testado:** o BYOC. O `kumi-provision` nunca rodou contra um banco gerenciado de nuvem. As perguntas do fim foram respondidas pelo `45` e pelo `46`.
 - **Data:** 2026-12-18
 - **Base:** ADR 07 e 21 (RLS; o role da aplicação nunca é dono, superusuário nem `BYPASSRLS`), 31 (Kagi e Casdoor no mesmo banco, schemas `casdoor` e `kumi_identity`), 35 (segredos); os `migrate up` dos serviços no branch `kum-129-mado`; o stack local em `.run/stack`
 - **Substitui:** o `kumi-postgres` antigo (roles gerenciados e `Database` do CloudNativePG) e o `psql` do `.run/stack/up.sh`
@@ -69,4 +69,4 @@ Os roles agora são por produto (`kura_owner`, `kura_app`, `kura_jobs`, `kagi_ow
 
 1. ~~Backup do dev.~~ Respondida pelo `45`: ligado no dev e no local, para o caminho ser exercitado.
 2. ~~Postgres do BYOC sem gerenciado.~~ Respondida pelo `45`: o CloudNativePG com três instâncias e backup é suportado.
-3. **Kanri e Mado com dono e aplicação separados**, como os produtos (recomendado, numa mudança dos serviços).
+3. ~~Kanri e Mado com dono e aplicação separados.~~ Respondida pelo `46`: separados, como os produtos.
