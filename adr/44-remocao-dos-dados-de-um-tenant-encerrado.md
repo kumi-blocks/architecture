@@ -174,7 +174,7 @@ A simulação usa as mesmas classes e filtros da remoção e troca só o `DELETE
 |---|---|
 | Object storage | Apagar pelo `ScopeToTenant`, que prende o prefixo `<tid>/`. O `Delete` do adaptador S3 já remove todas as versões. Vale para logos e exportações. A credencial do Kiroku só pode apagar objeto do arquivo vencido, e o lock garante isso |
 | Tópicos comuns | Nada: vencem em 7 dias, e em até 30 na DLQ. A quarentena cobre os dois |
-| Tópicos compactados | O dono publica o tombstone da chave do tenant: `kiroku.settings.v1` na remoção e `kanri.tenant.v1` no fim. Todo tópico compactado novo entra na lista (`kagi.actor.v1`, do ADR 27, quando existir) |
+| Tópicos compactados | O dono publica o tombstone da chave do tenant: `kiroku.settings.v1` na remoção e `kanri.tenant.v1` no fim. Em `kagi.actor.v1` (ADR 27), o Kagi manda na remoção um por ator do tenant ainda no tópico, inclusive os esquecidos, com `actorfact.BuildTombstone`. Todo tópico compactado novo entra na lista |
 | Chaves | Nenhuma é por tenant: assinatura do Kagi, checkpoint e licença são da plataforma. Os segredos do Nagare são linhas cifradas e saem com elas. **Não se destrói chave** |
 | Valkey | Nada: contadores de rate limit vencem sozinhos |
 | Logs e traces | Levam o `tid`, não devem levar dado pessoal, e vencem pela retenção do ambiente, que a produção precisa declarar |

@@ -111,7 +111,7 @@ Schema `<base>_kiroku` (`DATABASE_SCHEMA`, padrão `kiroku`), um para todos os t
 | Partição por tenant e mês | partições × tenants, o que o `07` e o `08` recusaram | Rejeitada |
 | Prazo único por instalação | contraria a decisão "configurável por tenant" | Rejeitada |
 
-- **Label do ator.** O desenho guarda o `actor_label` fora do hash para poder apagá-lo. Com a tabela só de acréscimo, ele não fica na linha da entrada: vai para `actor_labels (tenant_id, actor_id, label)`, mutável, juntado na leitura. Apagar um titular ou operador é apagar a linha; a entrada e a cadeia não mudam.
+- **Label do ator.** O desenho guarda o `actor_label` fora do hash para poder apagá-lo. Com a tabela só de acréscimo, ele não fica na linha da entrada: vai para `actor_labels (tenant_id, actor_id, label)`, mutável, juntado na leitura. Esquecer uma pessoa apaga o nome e deixa a linha como marca (ADR 27, emenda de 2026-12-24); a entrada e a cadeia não mudam.
 - **O que é o label (ADR 27).** O nome de exibição do ator, nunca o e-mail: de uma pessoa, o claim `name`; de um app, o nome do app. Fontes, em ordem de precedência: (1) a projeção de diretório do IdP (`<produto>.actor.labeled.v1`, fase 3), que sempre vence; (2) o `actor_label` do fato de auditoria, preenchido pelo produtor a partir do token; (3) num fato de produtor antigo, o `operator.name`. O Kiroku tira `name` do bloco `operator` antes do hash e o usa como label; `id`, `role`, `reason`, `mfa` e `approved_by` seguem no hash.
 
 ### 7. A cadeia

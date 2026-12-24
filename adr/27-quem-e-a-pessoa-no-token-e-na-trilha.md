@@ -4,6 +4,7 @@
 - **Data:** 2026-12-18
 - **Base:** ADRs 03, 08, 13, 15, 16, 23, 24 (seções 13.1 e 13.7) e 25; achados do uso local do console (ADR 24, seção 13).
 - **Ajusta:** `23` (onde fica o nome do operador) e `24` seções 13.1 e 13.7.
+- **Emenda (2026-12-24):** a seção "Projeção de diretório: o que mudou ao implementar", no fim, vale sobre o texto original: o esquecimento deixa uma marca em vez de apagar a linha, os nomes entram com a trilha desligada e o consumo tem grupo próprio.
 - **Conjunto:** as ADRs 26 a 29 respondem juntas aos pontos que ficaram abertos depois da seção 13 da ADR 24.
 
 ## Contexto
@@ -177,8 +178,8 @@ Fica como **degradação**, não como solução: só funciona para quem tem `kag
 
 | Onde o nome fica | Apagável? | Como |
 |---|---|---|
-| `actor_labels` (Kiroku) | Sim | `kagi.actor.forgotten.v1` → delete |
-| Tópico `kagi.actor.v1` | Sim | compactado; tombstone na chave |
+| `actor_labels` (Kiroku) | Sim | `kagi.actor.forgotten.v1` → a linha fica sem nome (emenda) |
+| Tópico `kagi.actor.v1` | Sim | a compactação tira o nome em cerca de um dia; o tombstone é só da remoção do tenant (emenda) |
 | `kagi.audit.v1`/`kanri.audit.v1` (retenção 7 dias, `auditfact.BuildTopicConfig`) | Expira sozinho em 7 dias | retenção do tópico |
 | Access token | Expira em 5 min | — |
 | Sessão do Mado (`sessions.display_name`) | Expira em 8 h | — |
@@ -296,3 +297,27 @@ Fica como **degradação**, não como solução: só funciona para quem tem `kag
 - **Fases:** a parte A e o preenchimento de `actor_label` pelos produtores entram na fase 1; a projeção de diretório no Kiroku entra na fase 3.
 - **Renomear e apagar pessoa no Kagi:** ficam como dependência em card próprio; sem eles a eliminação de titular não fecha de ponta a ponta.
 - **Ator `app`:** o label é o nome do app.
+
+## Projeção de diretório: o que mudou ao implementar (2026-12-24)
+
+O contrato está no `actorfact`, da `kumi-events`, com casos em `conformance/actor.yaml`, e o Kiroku já o consome. Falta o Kagi publicar.
+
+| Ponto | Texto original | Como ficou | Por quê |
+|---|---|---|---|
+| Esquecimento no Kiroku | Apagar a linha de `actor_labels` | A linha fica sem nome, com `source = forgotten`, para sempre | Um fato atrasado (tópico de 7 dias, DLQ de 30) traria o nome de volta. Só o `actor_id` fica, e ele já está na cadeia |
+| Ordem | O fato mais novo vence | Vale entre dois nomes. O esquecimento vence sempre, mesmo com horário anterior | Dois relógios diferentes não podem desfazer um pedido do titular. Um `actor_id` esquecido não volta a ser usado |
+| Esquecimento no Kafka | Tombstone | Um registro com valor e sem nome. A compactação tira os nomes anteriores (`max.compaction.lag.ms` de um dia) | Quem reler o tópico do começo esquece de novo, inclusive depois de restaurar um backup |
+| Tombstone | — | Só na remoção do tenant inteiro (ADR 44), um por chave, direto pelo producer | O outbox não guarda valor nulo. Repetir não muda nada |
+| Trilha desligada | Não tratado | Os nomes entram sempre, e param quando a remoção do tenant fecha a entrada | O tópico é lido uma vez. Quem ligasse a trilha depois ficaria sem o nome de quem já existia. O nome já está no tópico compactado de qualquer forma |
+| Consumo | Mesmo worker, por tipo | Grupo próprio, `kiroku-directory`, no worker `ingest` | Um nome com erro não segura uma entrada, e dá para reler só os nomes |
+| Stream `kiroku.entry.v1` | Levava o nome do fato | Lê o nome de `actor_labels` ao gravar | Um fato atrasado mandaria ao cliente um nome já esquecido |
+
+Alternativas recusadas para a trilha desligada: reler o tópico quando o cliente liga (um segundo caminho de leitura, por tenant) e o Kagi republicar a cada ligação (o Kagi passaria a depender da chave do Kiroku).
+
+**O que o esquecimento não alcança:**
+
+- O arquivo mensal com lock não leva o nome do ator, então não precisa mudar. A exceção são entradas gravadas antes da fase 1, que podem ter `details.operator.name`; não há nenhuma em produção.
+- O `data_hash` da entrada é o SHA-256 do fato como chegou, com o nome. Não revela o nome, mas permite confirmar um palpite a quem tiver todos os outros campos do fato.
+- O que já saiu com nome: exportações prontas (7 dias no bucket), `kiroku.entry.v1` (até 7 dias no outbox e 7 no tópico), os fatos de auditoria (7 dias no tópico, 30 na DLQ) e as cópias do cliente.
+
+**Pendência: o nome do operador da Kumi na trilha de um cliente.** O fato do Kanri e o do Kagi levam esse nome, e o esquecimento dele sai no tenant da plataforma, que pelo RLS não alcança os outros. Recomendação: o Kanri e o Kagi deixam de mandar o nome quando a trilha é de um cliente, e o console escreve "Operador da Kumi" a partir de `details.operator.role`, com o id. A trilha da plataforma continua com o nome. Não contraria o ADR 41, que pede que o cliente veja o ato, não quem o fez. Muda a resposta de 2026-12-18 sobre o nome do operador, então depende do dono do produto.

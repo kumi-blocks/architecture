@@ -100,6 +100,8 @@ O outbox do banco restaurado tem exatamente os eventos do que existe em T. `rest
 
 **A exceção é o Kiroku.** O que ele registrou aconteceu, mesmo que depois tenha sido desfeito. O grupo dele volta para antes de T e relê tudo.
 
+O grupo dos nomes (`kiroku-directory`, `27`) volta ao **início** do tópico, que é compactado e tem o estado de hoje. Sem isso, um Kiroku restaurado voltaria a mostrar o nome de quem pediu para ser esquecido depois de T.
+
 **Até onde a republicação cobre:**
 
 - O outbox guarda por 7 dias o que publicou. O banco restaurado tem os 7 dias **anteriores a T**, porque a limpeza só roda com o serviço no ar. Então a idade de T não limita a republicação: uma cópia de 20 dias atrás também republica.
